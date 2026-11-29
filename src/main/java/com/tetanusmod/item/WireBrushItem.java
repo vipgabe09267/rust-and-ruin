@@ -1,6 +1,7 @@
 package com.tetanusmod.item;
 
 import com.tetanusmod.expansion.MedicCases;
+import com.tetanusmod.registry.ModItems;
 import com.tetanusmod.rust.RustingSystem;
 import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
@@ -18,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class WireBrushItem extends Item {
+    private static final float RUST_CHANCE = 0.65F;
+
     public WireBrushItem(Settings settings) { super(settings); }
 
     @Override
@@ -34,8 +37,15 @@ public final class WireBrushItem extends Item {
         }
         if (!world.isClient) {
             user.setStackInHand(otherHand, RustingSystem.convert(rusty, clean));
-            ItemStack flakes=new ItemStack(com.tetanusmod.registry.ModItems.RUST);
-            if(!user.getInventory().insertStack(flakes))user.dropItem(flakes,false);
+            int recovered = 0;
+            for (int i = 0; i < cost; i++) {
+                if (user.getRandom().nextFloat() < RUST_CHANCE) recovered++;
+            }
+            if (recovered > 0) {
+                ItemStack rust = new ItemStack(ModItems.RUST, recovered);
+                user.getInventory().insertStack(rust);
+                if (!rust.isEmpty()) user.dropItem(rust, false);
+            }
             if (!user.getAbilities().creativeMode) brush.damage(cost, user, player -> player.sendToolBreakStatus(hand));
             if (user instanceof ServerPlayerEntity player) MedicCases.recordWork(player, MedicCases.Work.BRUSH);
             world.playSound(null, user.getBlockPos(), SoundEvents.ITEM_BRUSH_BRUSHING_GENERIC,

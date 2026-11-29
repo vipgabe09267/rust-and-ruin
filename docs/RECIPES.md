@@ -35,7 +35,7 @@ The hookline works up to 12 blocks away. Right-click while aiming at a creature 
 
 ## Collecting and salvaging
 
-- **Rust:** wire-brush rusty equipment. One cleaning action produces one Rust, even when cleaning a stack. Mutated hostile mobs also drop it.
+- **Rust:** wire-brush rusty equipment. Each cleaned item rolls a 65% chance to return one Rust, independently of the rest of the stack. Mutated hostile mobs also drop it.
 - **Rusty Fishing Hook:** leave a dropped fishing rod touching water for five consecutive seconds. It breaks into two sticks and two string, with a 15% hook chance.
 - **Cow Manure:** use a glass bottle on a cow. This consumes the bottle and gives a bottled manure ingredient. Each cow has a one-minute collection cooldown.
 - **Infected Meat:** permanently tetanized animal variants drop only 1–3 infected meat. Collecting it unlocks Strange Meat. A furnace, smoker, or campfire makes it safe to eat.
@@ -228,7 +228,7 @@ Inputs are consumed when the finished crystal is taken. Shift-click can forge se
 
 Defeat the ordinary dragon first. At the End exit portal, place a Tetanized End Crystal in each of the four normal dragon-respawn positions. **All four crystals must be special**: mixing ordinary and tetanized crystals produces an ordinary dragon. The native respawn consumes the crystals. Exploding a special crystal is not an alternative ritual.
 
-A special ritual converts all ten pillar-top healing crystals to Tetanized End Crystals; mixed rituals leave ordinary pillars. Only creatures that take actual damage from a special crystal explosion can receive Tetanus from it. The Tetanized Ender Dragon has **1,100 health**, a custom rust-and-purple boss bar, and a **15%** grab roll on a close pass. It lifts a caught Survival player **ten blocks** before dropping them, then waits **120 seconds** before another successful grab. The ordinary first-fight/respawn XP rules remain in place. With mob loot enabled, each special-dragon defeat drops a **Tetanized Dragon Egg** and the **Tetanus Overload Sword**; these rewards remain available on repeated special fights. They land on solid ground outside the exit fountain, glow, and do not despawn. The egg retains the vanilla black shape with rust chips. A slowed, reverberant victory cue plays within 32 blocks.
+A special ritual converts all ten pillar-top healing crystals to Tetanized End Crystals; mixed rituals leave ordinary pillars. Only creatures that take actual damage from a special crystal explosion can receive Tetanus from it. The Tetanized Ender Dragon has **1,100 health**, a custom rust-and-purple boss bar, and a **15%** grab roll on a close pass. It flies forward while carrying a caught Survival player **ten blocks** higher before dropping them, then waits **120 seconds** before another successful grab. A special dragon pays twice the corresponding vanilla XP, including **1,000 XP** on a repeat fight. Orbs land outside the exit fountain. With mob loot enabled, each special-dragon defeat drops a **Tetanized Dragon Egg** and the **Tetanus Overload Sword**; these rewards remain available on repeated special fights. They land on solid ground outside the exit fountain, glow, and do not despawn. The egg has a dark, rust-flecked shell. A slowed, reverberant victory cue plays within 32 blocks.
 
 The sword's default stack already has **Tetanus II**. Its total attack damage is **12**, attack speed **2.3**, and durability **4,062**. It supports compatible sword enchantments. Anvil repairs use **netherite blocks**, never ingots; Mending also works.
 

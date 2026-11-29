@@ -1,8 +1,16 @@
-# Final 0.1.1-beta readiness rerun - November 14, 2026
+# Rust & Ruin validation
+
+## 0.1.3-beta
+
+- **442/442** native Minecraft GameTests passed. **63/63** tests passed against the release JAR.
+- Graphical client runs passed for Creative and Survival glove equipment, REI workstations, and the full dragon ritual with JEI. The dragon run verified the ten-block lift, drop, 1,000 repeat-fight XP, trophy pickup, positional victory sound, and egg placement.
+- **Release JAR** `rust-and-ruin-0.1.3-beta.jar` · 3,628,428 bytes · SHA-256 `0675c7cb127e11e6a6a2cbf078db7a8dc8d6f35f36dcd447b76e0f911dd6ff23` [Changelog](CHANGELOG.md)
+
+## 0.1.1-beta readiness rerun (November 14, 2026)
 
 The final complete native server suite passed **423/423 tests**, including five new regressions for Tetanus-enchanted bows/crossbows breaking on their firing shot and for every projectile in a Multishot volley. The fix preserves the actual firing weapon's retained enchantment data without a global shot cache; plain and saved-projectile controls are included.
 
-Current artifact: `rust-and-ruin-0.1.1-beta.jar`, **3,557,756 bytes**, SHA-256 **`E83241B111FEB09F36DF8601247174CA54142372F3DFD4363F0DDA03070608FC`**. Replace the older JAR on both client and server. The [final evidence gallery](validation/release-ready-2026-11-14/index.html) and [readiness scope and limits](docs/RELEASE_READINESS_0.1.1-beta.md) distinguish the current candidate from earlier artifacts.
+Artifact for this run: `rust-and-ruin-0.1.1-beta.jar`, **3,557,756 bytes**, SHA-256 **`E83241B111FEB09F36DF8601247174CA54142372F3DFD4363F0DDA03070608FC`**. Replace the older JAR on both client and server. The [final evidence gallery](validation/release-ready-2026-11-14/index.html) and [readiness scope and limits](docs/RELEASE_READINESS_0.1.1-beta.md) distinguish the current candidate from earlier artifacts.
 
 All **16 final visible-client reports passed**: the plain baseline, 31-recipe crafting session, causal advancement journey, forging, layout, actual mixed/special Dragon rituals, six interaction modules, and medical/forge flows in both JEI and REI. The linked gallery retains their original screenshots and disclosed fixtures. The packaged-server probe stopped at the EULA=false guard and did not create a production world. Remote multiplayer/modpack endurance and a full Survival balance playthrough remain outside this pass.
 

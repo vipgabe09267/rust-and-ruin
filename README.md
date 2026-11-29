@@ -4,17 +4,15 @@
 
 Throw nails, set rusty traps, and fight infected creatures. Rust & Ruin adds weathering weapons, three diseases, village medics, and Tetanized Wither and Ender Dragon fights with their own rewards.
 
-**Minecraft 1.20.1 Fabric · version 0.1.2-beta**
+**Minecraft 1.20.1 Fabric · version 0.1.3-beta**
 
-[Download on Modrinth](https://modrinth.com/mod/rust-ruin) · [Recipes](docs/RECIPES.md) · [Advancements](docs/ADVANCEMENTS.md) · [Validation](VALIDATION.md) · [0.1.1-beta test gallery](validation/release-ready-2026-11-14/index.html) · [Expansion notes](docs/RELEASE_NOTES_2026-11-14.md) · [Requested features](docs/REQUEST_AUDIT.md) · [Security review](docs/SECURITY_AUDIT.md) · [File audit](docs/FULL_AUDIT.md)
+[Download on Modrinth](https://modrinth.com/mod/rust-ruin) · [Changelog](CHANGELOG.md) · [Recipes](docs/RECIPES.md) · [Advancements](docs/ADVANCEMENTS.md) · [Validation](VALIDATION.md)
 
 [![A Tetanized Ender Dragon summoned through the native four-crystal ritual](validation/expansion-2026-11-14/screenshots/rust-and-ruin-plain-dragon-special-dragon-1100hp.png)](validation/expansion-2026-11-14/index.html)
 
-The pictured playtest shows the Tetanized Ender Dragon. The [0.1.1-beta release record](docs/RELEASE_READINESS_0.1.1-beta.md) and [test gallery](validation/release-ready-2026-11-14/index.html) contain that version's results and screenshots.
-
 ## Install
 
-Put `rust-and-ruin-0.1.2-beta.jar` in `mods` on **both client and server**, replacing older copies. Requires **Java 17, Fabric Loader 0.16.14+, and Fabric API for 1.20.1**.
+Put `rust-and-ruin-0.1.3-beta.jar` in `mods` on **both client and server**, replacing older copies. Requires **Java 17, Fabric Loader 0.16.14+, and Fabric API for 1.20.1**.
 
 JEI and REI are optional alternatives. Both display crafting, cooking, disease brewing, nine rusting conversions, batch arrow smithing, prescription writing, and crystal forging. Install your chosen viewer with its own dependencies; Rust & Ruin itself only requires Fabric API.
 
@@ -22,7 +20,7 @@ JEI and REI are optional alternatives. Both display crafting, cooking, disease b
 
 Nails deal one heart per throw; rebar deals half a heart on a fully charged unarmored hit. Metal pipes, sharpened rebar, hooklines, and a new **Iron Spear** offer other options. The spear has seven base damage, a slower attack than an iron sword, and a right-click thrust reaching 4.5 blocks. Solid walls block the thrust.
 
-Dropped supported metal rusts after **five consecutive seconds touching water** or **fifteen seconds in exposed rain**. Conversion preserves item names, damage, enchantments, and stack counts. Brush it clean to collect Rust, or place Rust on floors and walls. Existing rusty iron tools retain their IDs and behavior, but are retired from new rusting and the Creative tab in favor of the spear.
+Dropped supported metal rusts after **five consecutive seconds touching water** or **fifteen seconds in exposed rain**. Conversion preserves item names, damage, enchantments, and stack counts. Each wire-brushed item has a 65% chance to return one Rust, rolled separately for every item in a stack. Place collected Rust on floors or walls, or use it in recipes. Existing rusty iron tools retain their IDs and behavior, but are retired from new rusting and the Creative tab in favor of the spear.
 
 Caltrops and barbed wire damage creatures that step through them. **Bear Traps** close after one activation, holding the victim in place with Slowness X; use a **Trap Reset Tool** to release it, with three seconds to move clear before rearming. Rusty traps spread Tetanus. Traps play infection sounds at their position.
 
@@ -37,8 +35,8 @@ Fishing rods left in water break into two sticks and two string, with a 15% Rust
 | Disease | Symptoms | Treatment |
 | --- | --- | --- |
 | Tetanus | Random 5–10 minutes; stiffness, spasms, rusty HUD and tab-list hearts | Tetanus Antitoxin; milk cannot cure it |
-| Lockjaw Sonata | Blocks eating during the final random 2–4 minutes of ordinary Tetanus; standalone potion lasts one minute | Tetanus Antitoxin; milk cannot cure it |
-| Salmonella | Vomiting, nausea, hunger loss, and light nonlethal damage | Natural recovery or ordinary milk treatment |
+| Lockjaw Sonata | Blocks eating, including bites from placed cake, during the final random 2–4 minutes of ordinary Tetanus. The standalone potion lasts one minute. | Tetanus Antitoxin; milk cannot cure it |
+| Salmonella | Cosmetic vomiting, nausea, hunger loss, and light nonlethal damage | Natural recovery or ordinary milk treatment |
 | Rabies | Permanent; loses one heart of maximum health per minute down to two hearts, then ten seconds of nausea per minute; purple-red hearts | Rabies Cure from a medic, or death; milk and Tetanus Antitoxin do not cure it |
 
 The Tetanus Vaccine grants twenty minutes of 80% prevention. Gloves halve rusty-contact risk and have 192 durability. Equip them by right-clicking or using their **dedicated inventory slot** above the offhand slot. Combined vaccine/glove protection is 90% by default. Gloves appear on your character, support Unbreaking and Mending, and repair from XP while equipped. They do not protect against contaminated food or potions.
@@ -82,7 +80,7 @@ The beacon requires a pyramid made **only of Rusted Iron Blocks** and netherite 
 
 Craft a **Tetanus Wither Forging Table** from four netherite blocks, an Eye of Ender, two blaze powder, a Tetanized Wither Star, and an anvil. At the table, combine **one End Crystal + one Rust + one netherite ingot** into one **Tetanized End Crystal**. Use four of these crystals in the ordinary exit-portal respawn positions to guarantee the special dragon. Mixing special and normal crystals respawns an ordinary dragon. During a special ritual, all ten pillar-top healing crystals also become tetanized. Their explosions can infect creatures that actually take blast damage; cover, distance, and Creative immunity still apply.
 
-The **Tetanized Ender Dragon** has **1,100 health**, a rust-and-purple boss bar, and attacks that spread Tetanus. It can grab a nearby Survival player in its mouth, lift them ten blocks, and drop them. A close pass has a **15% grab chance**, with a **120-second cooldown** after a successful grab. Its native dragon XP sequence remains unchanged. With mob loot enabled, every special victory drops one shared **Tetanized Dragon Egg** and **Tetanus Overload Sword** on solid ground outside the exit fountain. The rewards glow and do not despawn. The egg keeps the vanilla black silhouette with small rust chips, and the victory plays a slower, reverberant cue nearby.
+The **Tetanized Ender Dragon** has **1,100 health**, a rust-and-purple boss bar, and attacks that spread Tetanus. A close pass has a **15% chance** to grab a nearby Survival player in the open. It carries them in its mouth, lifts them ten blocks, then drops them. Successful grabs start a **120-second cooldown**. The dragon plays at half volume and drops twice the usual XP outside the exit fountain, including **1,000 XP** on repeat fights with mob loot enabled. With mob loot enabled, every special victory drops one shared **Tetanized Dragon Egg** and **Tetanus Overload Sword** on solid ground outside the exit fountain. The rewards glow and do not despawn. The charcoal egg has rust flecks painted onto its shell, and the victory plays a slower, reverberant cue nearby.
 
 The sword has **12 attack damage**, **2.3 attack speed**, **4,062 durability**, and Tetanus II already applied. It accepts compatible sword enchantments. Repair it with **netherite blocks at an anvil** or Mending; netherite ingots do not repair it.
 
@@ -126,7 +124,7 @@ With JDK 17:
 .\tools\Audit-Release.ps1
 ```
 
-Use `--offline` if dependencies are already cached. The distributable is `build/libs/rust-and-ruin-0.1.2-beta.jar`. See [validation](VALIDATION.md) for the repository's test procedures.
+Use `--offline` if dependencies are already cached. The distributable is `build/libs/rust-and-ruin-0.1.3-beta.jar`. See [validation](VALIDATION.md) for the repository's test procedures.
 
 Wild tetanized and rabid variants use their species' normal despawn and mob-cap rules. Previously affected saves are repaired on load while recognizable player-kept creatures retain persistence. See the [October 19 source and despawn audit](docs/DESPAWN_AUDIT.md).
 

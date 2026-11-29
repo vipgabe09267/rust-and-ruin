@@ -47,22 +47,28 @@ public final class GraphicalDragonRitualAudit {
     private UUID playerId;
     private int phase,phaseTicks,ticks,index,stable,attackPackets;
     private long ritualStarted;
-    private boolean special,started,complete,restoring,deathShot,grabShot;
+    private boolean special,started,complete,restoring,deathShot,grabShot,eggOnly;
     private GrabSample grabSample;
     private record GrabSample(boolean carried,boolean observed,boolean released,double lift,double fall,long cooldownAtGrab,int attempts){}
     private Perspective oldPerspective;
     private int oldFov;
     private boolean oldTooltips;
+    private static final int REPEAT_XP = 1000;
+    private int finisherAttempts;
     private record Sample(String animation,int dragonId,float health,float maximum,boolean permanent,int deathTicks,boolean removed,float contribution,int xp,int swords,int eggs,boolean rewardsReady,Vec3d camera){}
 
-    public void start(MinecraftClient client){
+    public void start(MinecraftClient client){start(client,false);}
+
+    public void start(MinecraftClient client,boolean eggOnly){
+        this.eggOnly=eggOnly;
         require(!started&&client.player!=null&&client.getServer()!=null,"Dragon proof requires a connected integrated player");
         started=true;playerId=client.player.getUuid();oldPerspective=client.options.getPerspective();oldFov=client.options.getFov().getValue();oldTooltips=client.options.advancedItemTooltips;
         client.setScreen(null);client.options.useKey.setPressed(false);client.options.attackKey.setPressed(false);client.options.setPerspective(Perspective.FIRST_PERSON);client.options.getFov().setValue(70);client.options.advancedItemTooltips=true;
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server->{
             if(scene!=null&&scene.collectingGrab&&scene.player.getServer()==server)scene.recordActualGrabTick();
         });
-        pending=server(client,p->{scene=new Scene(p);scene.prepare(false);return null;});
+        pending=server(client,p->{scene=new Scene(p);if(eggOnly)scene.prepareEggTexture();else scene.prepare(false);return null;});
+        if(eggOnly)next(13);
     }
     public boolean tick(MinecraftClient client){try{return tickInternal(client);}catch(RuntimeException|Error failure){restore(client);throw failure;}}
     private boolean tickInternal(MinecraftClient client){
@@ -126,12 +132,17 @@ public final class GraphicalDragonRitualAudit {
             }
             case 8->{
                 if(pending!=null){if(!done())return false;sample=(Sample)pending.join();pending=null;}
+                if (phaseTicks >= 90 && !readyAttack(client)) {
+                    require(finisherAttempts++ < 3, "Could not get within reach of the live dragon's head");
+                    pending=server(client,p->{scene.prepareAttack(true);return scene.sample();});next(8);
+                    return false;
+                }
                 if(!readyAttack(client)||phaseTicks<30)return false;
                 attack(client);pending=null;next(9);
             }
             case 9->{
                 if(pending==null&&phaseTicks>=12)pending=server(client,p->scene.sample());if(!done()||phaseTicks<12)return false;sample=(Sample)pending.join();pending=null;
-                if(sample.health()>0){require(phaseTicks<100,"Finishing native client attack failed: "+sample);pending=server(client,p->{scene.prepareAttack(true);return scene.sample();});next(8);return false;}
+                if(sample.health()>0){require(finisherAttempts++<3,"Finishing native client attack failed: "+sample);pending=server(client,p->{scene.prepareAttack(true);return scene.sample();});next(8);return false;}
                 pending=server(client,p->{scene.deathCamera();return scene.sample();});next(10);
             }
             case 10->{
@@ -140,10 +151,10 @@ public final class GraphicalDragonRitualAudit {
                     sample=(Sample)pending.join();pending=null;
                     if(sample.deathTicks()>=180&&!deathShot){shot(client,"native-dragon-death-animation");deathShot=true;}
                     if(sample.removed()){
-                        require(sample.deathTicks()>=200&&sample.xp()==500&&sample.swords()==1&&sample.eggs()==1,"Native repeat-dragon XP/loot mismatch: "+sample);
+                        require(sample.deathTicks()>=200&&sample.xp()==REPEAT_XP&&sample.swords()==1&&sample.eggs()==1,"Native repeat-dragon XP/loot mismatch: "+sample);
                         if(!clientDone(client,"dragon_defeated")||!sample.rewardsReady())return false;
-                        require(DragonVictoryAudioProbe.count==1&&!DragonVictoryAudioProbe.relative&&"LINEAR".equals(DragonVictoryAudioProbe.attenuation),"Dragon victory cue missing, duplicated or non-positional: "+DragonVictoryAudioProbe.count);
-                        evidence.put("ResolvedDragonVictorySound",Map.of("SoundId","tetanusmod:dragon_defeated","Count",DragonVictoryAudioProbe.count,"Relative",DragonVictoryAudioProbe.relative,"Attenuation",DragonVictoryAudioProbe.attenuation,"Position",DragonVictoryAudioProbe.position.toString()));
+                        require(DragonVictoryAudioProbe.count==1&&!DragonVictoryAudioProbe.relative&&"LINEAR".equals(DragonVictoryAudioProbe.attenuation)&&Math.abs(DragonVictoryAudioProbe.volume-0.5F)<0.01,"Dragon victory cue missing, duplicated or non-positional: "+DragonVictoryAudioProbe.count);
+                        evidence.put("ResolvedDragonVictorySound",Map.of("SoundId","tetanusmod:dragon_defeated","Count",DragonVictoryAudioProbe.count,"Relative",DragonVictoryAudioProbe.relative,"Attenuation",DragonVictoryAudioProbe.attenuation,"Volume",DragonVictoryAudioProbe.volume,"Position",DragonVictoryAudioProbe.position.toString()));
                         shot(client,"native-dragon-defeated");evidence.put("NativeXp",sample.xp());evidence.put("NativeDeathTicks",sample.deathTicks());evidence.put("CustomSwordDrops",sample.swords());evidence.put("CustomEggDrops",sample.eggs());pending=server(client,p->{scene.collectRewards();return null;});next(11);
                     }
                 }
@@ -160,18 +171,18 @@ public final class GraphicalDragonRitualAudit {
                 if(phaseTicks>=40){shot(client,"earned-overload-sword-tooltip");client.player.closeHandledScreen();pending=server(client,p->{scene.prepareEgg();return null;});next(13);}
             }
             case 13->{
-                require(phaseTicks<300,"Egg placement camera did not synchronize: camera="+scene.camera+" actual="+client.player.getPos()+" base="+scene.eggBase);
                 if(pending!=null){if(!done())return false;pending.join();pending=null;}
+                require(phaseTicks<300,"Egg placement camera did not synchronize: camera="+scene.camera+" actual="+client.player.getPos()+" base="+scene.eggBase);
                 client.player.getInventory().selectedSlot=scene.eggSlot;
                 if(!readyAt(client,scene.camera,scene.eggBase)||!client.player.getMainHandStack().isOf(DragonContent.EGG_ITEM)||phaseTicks<25)return false;
                 require(client.interactionManager.interactBlock(client.player,Hand.MAIN_HAND,(BlockHitResult)client.crosshairTarget).isAccepted(),"Actual earned egg placement rejected");client.player.swingHand(Hand.MAIN_HAND);next(14);
             }
             case 14->{
                 if(!client.world.getBlockState(scene.eggBase.up()).isOf(DragonContent.EGG)||phaseTicks<30)return false;
-                require(client.player.getInventory().count(DragonContent.EGG_ITEM)==0,"Placed reward egg was not consumed");shot(client,"earned-tetanized-egg-placed");pending=server(client,p->{require(scene.end.getBlockState(scene.eggBase.up()).isOf(DragonContent.EGG),"Server did not retain actual reward egg block");return null;});next(15);
+                require(client.player.getInventory().count(DragonContent.EGG_ITEM)==0,"Placed reward egg was not consumed");shot(client,eggOnly?"tetanized-egg-texture":"earned-tetanized-egg-placed");pending=server(client,p->{require(scene.end.getBlockState(scene.eggBase.up()).isOf(DragonContent.EGG),"Server did not retain actual reward egg block");return null;});next(15);
             }
             case 15->{if(done()){pending.join();pending=null;restore(client);next(16);}}
-            case 16->{if(pending!=null){if(!done())return false;pending.join();pending=null;}if(scene.restored&&phaseTicks>=25){write(client);complete=true;return true;}}
+            case 16->{if(pending!=null){if(!done())return false;pending.join();pending=null;}if(scene.restored&&phaseTicks>=25){if(!eggOnly)write(client);complete=true;return true;}}
             default->throw new IllegalStateException("Unknown dragon graphical phase "+phase);
         }
         return false;
@@ -270,9 +281,44 @@ public final class GraphicalDragonRitualAudit {
             }
             return new GrabSample(carried,grabObserved,false,grabMaximum-grabStartY,0,grabCooldown,grabAttempts);
         }
-        void prepareAttack(boolean finish){require(dragon!=null&&!dragon.isRemoved(),"Ritual dragon disappeared before native combat");cameraFlight();dragon.getPhaseManager().setPhase(PhaseType.SITTING_SCANNING);dragon.setAiDisabled(true);dragon.timeUntilRegen=0;if(finish)dragon.setHealth(1);camera=dragon.head.getPos().add(0,0,3);require(camera.y>80,"Native dragon head was never positioned before combat");player.teleport(end,camera.x,camera.y,camera.z,180,0);player.setVelocity(Vec3d.ZERO);player.getInventory().clear();var sword=new ItemStack(Items.NETHERITE_SWORD);sword.addEnchantment(Enchantments.SHARPNESS,5);player.getInventory().setStack(0,sword);player.getInventory().selectedSlot=0;player.currentScreenHandler.sendContentUpdates();}
+        void prepareAttack(boolean finish) {
+            require(dragon != null && !dragon.isRemoved(), "Ritual dragon disappeared before native combat");
+            cameraFlight();
+            dragon.getPhaseManager().setPhase(PhaseType.HOVER);
+            dragon.setAiDisabled(true);
+            dragon.timeUntilRegen = 0;
+            if (finish) {
+                // The ritual already verified the ten pillar crystals. Remove their healing from the one-health fixture.
+                for (var crystal : end.getEntitiesByClass(EndCrystalEntity.class, dragon.getBoundingBox().expand(32), e -> true)) {
+                    crystal.discard();
+                }
+                dragon.setHealth(1);
+            }
+            camera = dragon.head.getPos().add(0, 0, 2.5);
+            require(camera.y > 80, "Native dragon head was never positioned before combat");
+            player.teleport(end, camera.x, camera.y, camera.z, 180, 0);
+            player.setVelocity(Vec3d.ZERO);
+            player.getInventory().clear();
+            var sword = new ItemStack(Items.NETHERITE_SWORD);
+            sword.addEnchantment(Enchantments.SHARPNESS, 5);
+            player.getInventory().setStack(0, sword);
+            player.getInventory().selectedSlot = 0;
+            player.currentScreenHandler.sendContentUpdates();
+        }
         void deathCamera(){cameraFlight();DragonVictoryAudioProbe.reset();camera=DragonEncounter.rewardPosition(end,dragon.getFightOrigin()).add(0,3,18);player.teleport(end,camera.x,camera.y,camera.z,180,-60);player.setVelocity(Vec3d.ZERO);}
-        void collectRewards(){require(sample().xp()==500,"XP was lost before reward collection");player.getInventory().clear();var loot=end.getEntitiesByClass(ItemEntity.class,new Box(-16,0,-16,16,256,16),e->e.getStack().isOf(DragonContent.SWORD)||e.getStack().isOf(DragonContent.EGG_ITEM));require(loot.size()==2,"Exact dragon reward item entities unavailable");for(var item:loot){var pos=item.getPos();player.teleport(end,pos.x,pos.y,pos.z,0,0);item.onPlayerCollision(player);}require(player.getInventory().count(DragonContent.SWORD)==1&&player.getInventory().count(DragonContent.EGG_ITEM)==1,"Native reward pickup did not enter actor inventory");player.currentScreenHandler.sendContentUpdates();}
+        void collectRewards(){require(sample().xp()==REPEAT_XP,"XP was lost before reward collection");player.getInventory().clear();var loot=end.getEntitiesByClass(ItemEntity.class,new Box(-16,0,-16,16,256,16),e->e.getStack().isOf(DragonContent.SWORD)||e.getStack().isOf(DragonContent.EGG_ITEM));require(loot.size()==2,"Exact dragon reward item entities unavailable");for(var item:loot){var pos=item.getPos();player.teleport(end,pos.x,pos.y,pos.z,0,0);item.onPlayerCollision(player);}require(player.getInventory().count(DragonContent.SWORD)==1&&player.getInventory().count(DragonContent.EGG_ITEM)==1,"Native reward pickup did not enter actor inventory");player.currentScreenHandler.sendContentUpdates();}
+        void prepareEggTexture() {
+            portal = BlockPos.ORIGIN;
+            end.getChunk(portal);
+            player.changeGameMode(GameMode.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.clearStatusEffects();
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 1200));
+            player.getInventory().clear();
+            player.getInventory().setStack(0, new ItemStack(DragonContent.EGG_ITEM));
+            prepareEgg();
+        }
+
         void prepareEgg(){cameraFlight();eggBase=end.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,portal.add(10,0,0)).down();end.setBlockState(eggBase,Blocks.END_STONE.getDefaultState());end.setBlockState(eggBase.up(),Blocks.AIR.getDefaultState());end.setBlockState(eggBase.up(2),Blocks.AIR.getDefaultState());eggSlot=-1;for(int i=0;i<9;i++)if(player.getInventory().getStack(i).isOf(DragonContent.EGG_ITEM))eggSlot=i;require(eggSlot>=0,"Earned egg not present in native hotbar");camera=cameraForBlock(eggBase,SIDES);player.teleport(end,camera.x,camera.y,camera.z,180,30);player.setVelocity(Vec3d.ZERO);player.getInventory().selectedSlot=eggSlot;player.currentScreenHandler.sendContentUpdates();}
         void restore(){if(restored)return;collectingGrab=false;DragonVictoryAudioProbe.enabled=false;player.closeHandledScreen();player.stopRiding();if(dragon!=null&&!dragon.isRemoved())dragon.discard();for(var entity:end.getOtherEntities(null,new Box(-128,0,-128,128,256,128),e->e instanceof EndCrystalEntity||e instanceof ExperienceOrbEntity||e instanceof ItemEntity))entity.discard();player.teleport(oldWorld,oldPosition.x,oldPosition.y,oldPosition.z,oldYaw,oldPitch);player.changeGameMode(oldMode);player.setNoGravity(oldGravity);player.getAbilities().flying=oldFlying;player.getAbilities().allowFlying=oldAllowFlying;player.getAbilities().invulnerable=oldInvulnerable;player.sendAbilitiesUpdate();player.getInventory().readNbt(inventory.copy());player.getInventory().selectedSlot=selected;player.getHungerManager().readNbt(hunger.copy());player.clearStatusEffects();for(var effect:effects)player.addStatusEffect(new StatusEffectInstance(effect));player.setHealth(oldHealth);player.setExperienceLevel(oldLevel);player.setExperiencePoints(Math.round(oldProgress*player.getNextLevelExperience()));player.totalExperience=oldTotal;player.currentScreenHandler.sendContentUpdates();restored=true;}
     }

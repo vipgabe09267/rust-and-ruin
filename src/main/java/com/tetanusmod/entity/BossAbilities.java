@@ -1,5 +1,6 @@
 package com.tetanusmod.entity;
 
+import com.tetanusmod.dragon.DragonEncounter;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -109,7 +110,7 @@ public final class BossAbilities {
             state.rest = state.rest < 0 ? 60 : Math.min(state.rest, 60);
             burst(world, boss.getPos().add(0, boss.getHeight() * 0.5, 0), dragon ? VIOLET : RUST, dragon ? 3 : 1);
             world.playSound(null, boss.getBlockPos(), dragon ? SoundEvents.ENTITY_ENDER_DRAGON_GROWL : SoundEvents.ENTITY_WITHER_AMBIENT,
-                    SoundCategory.HOSTILE, 1.25F, 0.7F);
+                    SoundCategory.HOSTILE, dragon ? 1.25F * DragonEncounter.SOUND_SCALE : 1.25F, 0.7F);
         }
         if (state.pending != null) {
             advance(world, boss, state, dragon);
@@ -121,13 +122,20 @@ public final class BossAbilities {
             return;
         }
 
+        Attack attack = dragon ? (state.alternate ? Attack.WINGSTORM : Attack.RUSTFIRE)
+                : (state.alternate ? Attack.SKULL_BARRAGE : Attack.RUSTQUAKE);
         int range = dragon ? 88 : 48;
         ServerPlayerEntity target = null;
         double closest = range * range;
+        Vec3d impact = null;
         for (ServerPlayerEntity player : world.getPlayers()) {
             double distance = boss.squaredDistanceTo(player);
             if (combatant(player) && distance <= closest) {
+                Vec3d aim = attack == Attack.SKULL_BARRAGE ? player.getPos().add(0, 0.8, 0)
+                        : ground(world, boss, player.getPos().add(0, 0.25, 0), world.getBottomY());
+                if (aim == null) continue;
                 target = player;
+                impact = aim;
                 closest = distance;
             }
         }
@@ -136,27 +144,26 @@ public final class BossAbilities {
             return;
         }
 
-        Attack attack = dragon ? (state.alternate ? Attack.WINGSTORM : Attack.RUSTFIRE)
-                : (state.alternate ? Attack.SKULL_BARRAGE : Attack.RUSTQUAKE);
         state.pending = attack;
-        state.point = attack == Attack.SKULL_BARRAGE ? target.getPos().add(0, 0.8, 0) : ground(world, target);
+        state.point = impact;
         state.windup = attack.windup;
         target.sendMessage(Text.translatable("message.tetanusmod.boss." + attack.id), true);
-        ring(world, state.point, attack);
+        ring(world, boss, state.point, attack);
         world.playSound(null, BlockPos.ofFloored(state.point), dragon ? SoundEvents.ENTITY_ENDER_DRAGON_GROWL : SoundEvents.ENTITY_WITHER_HURT,
-                SoundCategory.HOSTILE, 1.0F, 1.3F);
+                SoundCategory.HOSTILE, dragon ? DragonEncounter.SOUND_SCALE : 1.0F, 1.3F);
     }
 
     private static void advance(ServerWorld world, MobEntity boss, State state, boolean dragon) {
         Attack attack = state.pending;
         Vec3d point = state.point;
         BlockPos pos = BlockPos.ofFloored(point);
-        if (!world.isChunkLoaded(pos) || !world.getWorldBorder().contains(pos)) {
+        if (!world.isChunkLoaded(pos) || !world.getWorldBorder().contains(pos)
+                || attack != Attack.SKULL_BARRAGE && !sameSurface(world, boss, point)) {
             state.cancelWindup();
             return;
         }
         if (--state.windup > 0) {
-            if (state.windup % 5 == 0) ring(world, point, attack);
+            if (state.windup % 5 == 0) ring(world, boss, point, attack);
             return;
         }
         state.clearWindup();
@@ -164,7 +171,7 @@ public final class BossAbilities {
         state.rest = dragon ? (state.enraged ? 220 : 360) : (state.enraged ? 180 : 300);
         burst(world, point, attack.particles, attack.radius * 0.25);
         world.playSound(null, pos, dragon ? SoundEvents.ENTITY_ENDER_DRAGON_FLAP : SoundEvents.BLOCK_BASALT_BREAK,
-                SoundCategory.HOSTILE, 1.15F, 0.75F);
+                SoundCategory.HOSTILE, dragon ? 1.15F * DragonEncounter.SOUND_SCALE : 1.15F, 0.75F);
         switch (attack) {
             case SKULL_BARRAGE -> launchSkulls(world, (WitherEntity) boss, point);
             case RUSTFIRE -> rustfire(world, (EnderDragonEntity) boss, point);
@@ -173,24 +180,37 @@ public final class BossAbilities {
         }
     }
 
+    private static boolean sameSurface(ServerWorld world, MobEntity boss, Vec3d point) {
+        Vec3d surface = ground(world, boss, point.add(0, 0.1, 0), point.y - 0.15);
+        return surface != null && Math.abs(surface.y - point.y) < 1.0E-4;
+    }
+
     private static boolean combatant(ServerPlayerEntity player) {
         return player.isAlive() && !player.isSpectator() && !player.isCreative()
                 && !player.getAbilities().invulnerable && !player.isSleeping()
                 && !(player.getVehicle() instanceof EnderDragonEntity);
     }
 
-    private static Vec3d ground(ServerWorld world, ServerPlayerEntity player) {
-        Vec3d start = player.getPos().add(0, 0.25, 0);
-        var trace = world.raycast(new RaycastContext(start, start.add(0, -3.5, 0),
-                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player));
-        return trace.getType() == HitResult.Type.MISS ? player.getPos() : trace.getPos().add(0, 0.05, 0);
+    @Nullable
+    private static Vec3d ground(ServerWorld world, MobEntity boss, Vec3d start, double bottom) {
+        BlockPos column = BlockPos.ofFloored(start);
+        if (!world.isChunkLoaded(column) || !world.getWorldBorder().contains(column) || start.y <= bottom) return null;
+        var trace = world.raycast(new RaycastContext(start, new Vec3d(start.x, bottom, start.z),
+                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, boss));
+        if (trace.getType() == HitResult.Type.MISS) return null;
+        Vec3d surface = trace.getPos().add(0, 0.05, 0);
+        return world.getFluidState(BlockPos.ofFloored(surface)).isEmpty() ? surface : null;
     }
 
-    private static void ring(ServerWorld world, Vec3d point, Attack attack) {
+    private static void ring(ServerWorld world, MobEntity boss, Vec3d point, Attack attack) {
         for (int i = 0; i < 20; i++) {
             double angle = Math.PI * 2 * i / 20;
-            world.spawnParticles(attack.particles, point.x + Math.cos(angle) * attack.radius, point.y + 0.10,
-                    point.z + Math.sin(angle) * attack.radius, 1, 0, 0, 0, 0);
+            Vec3d marker = point.add(Math.cos(angle) * attack.radius, 0, Math.sin(angle) * attack.radius);
+            if (attack != Attack.SKULL_BARRAGE) {
+                marker = ground(world, boss, marker.add(0, 3, 0), marker.y - 3);
+                if (marker == null) continue;
+            }
+            world.spawnParticles(attack.particles, marker.x, marker.y + 0.03, marker.z, 1, 0, 0, 0, 0);
         }
     }
 

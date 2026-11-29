@@ -6,6 +6,7 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
 
 public interface GloveInventory {
+    int SLOT = 46;
     SimpleInventory rustruin$gloves();
     ItemStack rustruin$visualGloves();
     static ItemStack equipped(LivingEntity entity){

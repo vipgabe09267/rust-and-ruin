@@ -4,9 +4,16 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.*;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ItemStackParticleEffect;
+import net.minecraft.particle.ParticleTypes;
 import org.joml.Vector3f;
 public final class SalmonellaEffect extends StatusEffect {
+    private static final DustParticleEffect SPLASH = new DustParticleEffect(new Vector3f(0.47F, 0.45F, 0.16F), 0.85F);
+    private static final ItemStackParticleEffect FOOD_BITS =
+            new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.ROTTEN_FLESH));
     private static final java.util.Set<LivingEntity> NAUSEA=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     public static void flush(LivingEntity entity) {
         if(!entity.getWorld().isClient && NAUSEA.remove(entity) && entity.hasStatusEffect(TetanusMod.SALMONELLA))
@@ -25,7 +32,8 @@ public final class SalmonellaEffect extends StatusEffect {
         NAUSEA.add(entity);
         var direction=entity.getRotationVec(1).multiply(0.18);
         var mouth=entity.getEyePos().add(direction);
-        for(int i=0;i<10;i++)world.spawnParticles(new DustParticleEffect(new Vector3f(0.47F,0.45F,0.16F),0.85F),
+        // Both visuals are particle packets. They cannot be picked up or affect the inventory.
+        for(int i=0;i<10;i++)world.spawnParticles(i % 3 == 0 ? FOOD_BITS : SPLASH,
                 mouth.x,mouth.y-0.15,mouth.z,0,direction.x+(world.random.nextDouble()-0.5)*0.08,
                 -0.04-world.random.nextDouble()*0.08,direction.z+(world.random.nextDouble()-0.5)*0.08,1);
         world.playSound(null,entity.getBlockPos(),TetanusMod.VOMIT_SOUND,entity.getSoundCategory(),0.7F,0.75F);

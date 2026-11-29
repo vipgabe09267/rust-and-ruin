@@ -103,14 +103,30 @@ public class DragonPatchGameTests implements FabricGameTest {
     }
     @GameTest(templateName=SPACE,batchId="dragon_patch")
     public void nativeKillCommandPathAlsoDropsExactlyOneTrophyPair(TestContext ctx) {
-        var world=ctx.getWorld();var at=ctx.getAbsolutePos(new BlockPos(20,8,20));
-        var d=EntityType.ENDER_DRAGON.create(world);d.setFightOrigin(BlockPos.ORIGIN);d.setPosition(Vec3d.ofCenter(at));MobVariants.makePermanent(d);
-        try{
-            d.kill();d.kill();
-            var rewards=world.getEntitiesByClass(ItemEntity.class,new Box(at).expand(20),e->e.getStack().isOf(DragonContent.SWORD)||e.getStack().isOf(DragonContent.EGG_ITEM));
-            ctx.assertTrue(d.isRemoved()&&rewards.size()==2,"Native instant-kill command skipped or duplicated trophies");
-            for(var item:rewards)item.discard();
-        }finally{d.discard();}ctx.complete();
+        var world = ctx.getWorld();
+        var anchor = ctx.getAbsolutePos(new BlockPos(20, 8, 20));
+        var chunk = new net.minecraft.util.math.ChunkPos(anchor);
+        var at = new BlockPos(chunk.getStartX() + 7, anchor.getY(), chunk.getStartZ() + 12);
+        // North is the first candidate. Keep this landing in the dragon's own active fixture chunk.
+        var landing = at.north(7);
+        var before = world.getBlockState(landing.down());
+        var d = EntityType.ENDER_DRAGON.create(world);
+        d.setFightOrigin(BlockPos.ORIGIN);
+        d.setPosition(Vec3d.ofCenter(at));
+        MobVariants.makePermanent(d);
+        try {
+            world.setBlockState(landing.down(), Blocks.END_STONE.getDefaultState());
+            d.kill();
+            d.kill();
+            var rewards = world.getEntitiesByClass(ItemEntity.class, new Box(landing).expand(1),
+                    e -> e.getStack().isOf(DragonContent.SWORD) || e.getStack().isOf(DragonContent.EGG_ITEM));
+            ctx.assertTrue(d.isRemoved() && rewards.size() == 2, "Native instant-kill command skipped or duplicated trophies");
+            for (var reward : rewards) reward.discard();
+        } finally {
+            world.setBlockState(landing.down(), before);
+            d.discard();
+        }
+        ctx.complete();
     }
 
     @GameTest(templateName=SPACE,batchId="dragon_patch",tickLimit=180)
@@ -124,12 +140,27 @@ public class DragonPatchGameTests implements FabricGameTest {
         player.setPosition(dragon.head.getPos());double start=DragonEncounter.mouth(dragon).y;
         ctx.assertTrue(DragonEncounter.tryGrab(dragon,player,0),"Pitched close-pass fixture did not mount through actual exposure path");
         world.spawnEntity(dragon);
-        final double[] highest={start};
-        ctx.runAtEveryTick(()->highest[0]=Math.max(highest[0],player.getY()));
+        var originalBody = dragon.getPos();
+        final double[] highest = {start};
+        final double[] furthest = {0};
+        final Vec3d[] released = {null};
+        ctx.runAtEveryTick(() -> {
+            if (player.getVehicle() != dragon) {
+                if (released[0] == null && !DragonEncounter.isCarrying(dragon)) released[0] = player.getVelocity();
+                return;
+            }
+            highest[0] = Math.max(highest[0], player.getY());
+            furthest[0] = Math.max(furthest[0], dragon.getPos().subtract(originalBody).horizontalLength());
+            ctx.assertTrue(player.getPos().distanceTo(DragonEncounter.mouth(dragon)) < 0.7,
+                    "The passenger did not follow the actual mouth");
+        });
         ctx.runAtTick(100,()->{
             try{
                 ctx.assertTrue(!player.hasVehicle()&&DragonEncounter.data(dragon).carried==null,"Pitched native grab never released");
                 ctx.assertTrue(highest[0]-start>=9.8&&highest[0]-start<=10.75,"Flight-to-HOVER head drop prevented actual ten-block passenger lift: "+(highest[0]-start));
+                ctx.assertTrue(furthest[0] >= 2.0, "The dragon body moved only " + furthest[0] + " blocks forward during carry");
+                ctx.assertTrue(released[0] != null && released[0].horizontalLength() < 0.1,
+                        "Drop began with horizontal velocity: " + released[0]);
                 ctx.assertTrue(DragonEncounter.data(dragon).nextGrab>world.getTime(),"Native carry lost its two-minute cooldown");
             }finally{DragonEncounter.release(dragon);dragon.discard();world.getServer().getPlayerManager().remove(player);player.discard();}
             ctx.complete();

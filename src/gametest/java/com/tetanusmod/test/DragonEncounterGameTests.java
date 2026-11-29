@@ -61,7 +61,128 @@ public class DragonEncounterGameTests implements FabricGameTest {
     @GameTest(templateName=SPACE,batchId="dragon_revision")
     public void contributionTracksOnlyActualAcceptedPlayerDamageAndPersists(TestContext ctx){var at=ctx.getAbsolutePos(new BlockPos(5,5,5));var p=actor(ctx,at.add(0,0,3));var d=dragon(ctx,at,true);try{var source=ctx.getWorld().getDamageSources().playerAttack(p);d.timeUntilRegen=0;ctx.assertTrue(d.damagePart(d.head,source,19),"Native first dragon damage rejected");ctx.assertTrue(DragonEncounter.data(d).damage.getOrDefault(p.getUuid(),0F)==19,"Ledger counted requested rather than actual damage");d.timeUntilRegen=0;d.damagePart(d.head,source,1);ctx.assertTrue(DragonEncounter.data(d).damage.get(p.getUuid())==20,"Twenty damage threshold not reached");var nbt=d.writeNbt(new NbtCompound());var loaded=dragon(ctx,at,false);try{loaded.readNbt(nbt);MobVariants.loaded(loaded);ctx.assertTrue(MobVariants.permanent(loaded)&&loaded.getMaxHealth()==1100&&DragonEncounter.data(loaded).damage.get(p.getUuid())==20,"Save/reload lost variant or contributor");}finally{loaded.discard();}}finally{d.discard();clean(p);}ctx.complete();}
     @GameTest(templateName=SPACE,batchId="dragon_revision")
-    public void dragonDeathKeepsNative500XpAndDropsOneSwordAndEgg(TestContext ctx)throws Exception{var world=ctx.getWorld();var at=ctx.getAbsolutePos(new BlockPos(7,6,7));var d=dragon(ctx,at,true);var area=new Box(at).expand(12);int before=xp(world,area);int swords=count(world,area,DragonContent.SWORD),eggs=count(world,area,DragonContent.EGG_ITEM);var method=EnderDragonEntity.class.getDeclaredMethod("updatePostDeath");method.setAccessible(true);d.setHealth(0);d.ticksSinceDeath=149;for(int i=0;i<51;i++)method.invoke(d);ctx.assertTrue(xp(world,area)-before==500,"Special respawn dragon changed native500XP");ctx.assertTrue(count(world,area,DragonContent.SWORD)-swords==1&&count(world,area,DragonContent.EGG_ITEM)-eggs==1,"Dragon did not drop exactly one shared sword and egg");ctx.assertTrue(DragonEncounter.data(d).rewarded,"Dragon reward state not recorded");for(var item:world.getEntitiesByClass(ItemEntity.class,area,e->e.getStack().isOf(DragonContent.SWORD)))ctx.assertTrue(EnchantmentHelper.getLevel(ModItems.TETANUS_ENCHANTMENT,item.getStack())==2,"Reward sword lacksTetanusII");d.ticksSinceDeath=199;DragonEncounter.deathTick(d);ctx.assertTrue(count(world,area,DragonContent.SWORD)-swords==1,"Repeated death callback duplicated sword");for(var entity:world.getOtherEntities(null,area,e->e instanceof ItemEntity||e instanceof ExperienceOrbEntity))entity.discard();d.discard();ctx.complete();}
+    public void dragonRewardsRecheckAChangedLanding(TestContext ctx) {
+        var at = ctx.getAbsolutePos(new BlockPos(12, 12, 12));
+        var d = dragon(ctx, at, true);
+        var world = ctx.getWorld();
+        Map<BlockPos, BlockState> before = new HashMap<>();
+        try {
+            for (Direction direction : Direction.Type.HORIZONTAL) {
+                var floor = at.offset(direction, 7).down();
+                before.put(floor, world.getBlockState(floor));
+                world.setBlockState(floor, Blocks.END_STONE.getDefaultState());
+            }
+            var first = DragonEncounter.rewardLocation(world, d);
+            var floor = BlockPos.ofFloored(first).down();
+            ctx.assertTrue(before.containsKey(floor), "The fixture did not select a prepared landing");
+            world.setBlockState(floor, Blocks.AIR.getDefaultState());
+            var next = DragonEncounter.rewardLocation(world, d);
+            var nextFloor = BlockPos.ofFloored(next).down();
+            ctx.assertTrue(!next.equals(first) && world.getBlockState(nextFloor).isSolidBlock(world, nextFloor),
+                    "The reward cache reused a landing with its ground removed");
+        } finally {
+            before.forEach(world::setBlockState);
+            d.discard();
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName=SPACE,batchId="dragon_revision")
+    public void dragonWillNotGrabThroughCoverOrWithAiDisabled(TestContext ctx) {
+        var at = ctx.getAbsolutePos(new BlockPos(8, 12, 8));
+        var world = ctx.getWorld();
+        var d = dragon(ctx, at.north(6), true);
+        var p = actor(ctx, at);
+        var wall = at.north(2);
+        var oldLower = world.getBlockState(wall);
+        var oldUpper = world.getBlockState(wall.up());
+        try {
+            d.head.setPosition(p.getPos().add(0, 0, -4));
+            world.setBlockState(wall, Blocks.STONE.getDefaultState());
+            world.setBlockState(wall.up(), Blocks.STONE.getDefaultState());
+            ctx.assertTrue(!DragonEncounter.tryGrab(d, p, 0) && !p.hasVehicle(),
+                    "A dragon pulled a player through a solid wall");
+            world.setBlockState(wall, Blocks.AIR.getDefaultState());
+            world.setBlockState(wall.up(), Blocks.AIR.getDefaultState());
+            d.setAiDisabled(true);
+            ctx.assertTrue(!DragonEncounter.tryGrab(d, p, 0), "A NoAI dragon initiated a grab");
+            d.setAiDisabled(false);
+            ctx.assertTrue(DragonEncounter.tryGrab(d, p, 0) && p.getVehicle() == d,
+                    "The normal clear grab no longer worked");
+            d.setAiDisabled(true);
+            DragonEncounter.advanceCarry(d);
+            ctx.assertTrue(!p.hasVehicle(), "A dragon with AI disabled kept carrying a player");
+        } finally {
+            DragonEncounter.release(d);
+            d.discard();
+            clean(p);
+            world.setBlockState(wall, oldLower);
+            world.setBlockState(wall.up(), oldUpper);
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName=SPACE,batchId="dragon_revision")
+    public void dragonDeathDoublesNativeXpOnSafeTerrainAndRespectsMobLoot(TestContext ctx) throws Exception {
+        var world = ctx.getWorld();
+        var at = ctx.getAbsolutePos(new BlockPos(12, 12, 12));
+        var area = new Box(at).expand(13);
+        Map<BlockPos, BlockState> oldFloors = new HashMap<>();
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            var floor = at.offset(direction, 7).down();
+            oldFloors.put(floor, world.getBlockState(floor));
+        }
+        var loot = world.getGameRules().get(GameRules.DO_MOB_LOOT);
+        boolean oldLoot = loot.get();
+        var death = EnderDragonEntity.class.getDeclaredMethod("updatePostDeath");
+        death.setAccessible(true);
+        try {
+            for (BlockPos floor : oldFloors.keySet()) world.setBlockState(floor, Blocks.END_STONE.getDefaultState());
+            for (int mode = 0; mode < 4; mode++) {
+                boolean special = mode != 0;
+                boolean dropLoot = mode != 3;
+                loot.set(dropLoot, world.getServer());
+                var d = dragon(ctx, at, special);
+                if (mode == 2) {
+                    var firstFight = new EnderDragonFight(world, world.getSeed(), EnderDragonFight.Data.DEFAULT, at);
+                    ctx.assertTrue(!firstFight.hasPreviouslyKilled(), "The first-kill XP fixture is already complete");
+                    d.setFight(firstFight);
+                }
+                try {
+                    var ground = DragonEncounter.rewardLocation(world, d);
+                    ctx.assertTrue(oldFloors.containsKey(BlockPos.ofFloored(ground).down()), "The reward did not use a prepared landing: " + ground);
+                    d.setHealth(0);
+                    d.ticksSinceDeath = 149;
+                    for (int i = 0; i < 51; i++) death.invoke(d);
+                    int expected = switch (mode) {case 0 -> 500; case 1 -> 1000; case 2 -> 24000; default -> 0;};
+                    ctx.assertTrue(xp(world, area) == expected,
+                            "Expected " + expected + " XP from the native death sequence; found " + xp(world, area));
+                    if (special && dropLoot) {
+                        var landing = new Box(ground, ground).expand(0.5);
+                        ctx.assertTrue(xp(world, landing) == expected, "Special XP appeared away from the reward landing");
+                        ctx.assertTrue(count(world, landing, DragonContent.SWORD) == 1
+                                && count(world, landing, DragonContent.EGG_ITEM) == 1, "Special trophies did not land beside the XP");
+                        var swords = world.getEntitiesByClass(ItemEntity.class, landing, e -> e.getStack().isOf(DragonContent.SWORD));
+                        ctx.assertTrue(EnchantmentHelper.getLevel(ModItems.TETANUS_ENCHANTMENT, swords.get(0).getStack()) == 2,
+                                "Reward sword lost Tetanus II");
+                        DragonEncounter.deathTick(d);
+                        ctx.assertTrue(count(world, landing, DragonContent.SWORD) == 1, "Death callback duplicated the sword");
+                    } else {
+                        ctx.assertTrue(count(world, area, DragonContent.SWORD) == 0 && count(world, area, DragonContent.EGG_ITEM) == 0,
+                                "Ordinary or loot-disabled death produced special trophies");
+                    }
+                } finally {
+                    d.discard();
+                    world.getOtherEntities(null, area, e -> e instanceof ItemEntity || e instanceof ExperienceOrbEntity)
+                            .forEach(Entity::discard);
+                }
+            }
+        } finally {
+            loot.set(oldLoot, world.getServer());
+            oldFloors.forEach(world::setBlockState);
+        }
+        ctx.complete();
+    }
     @GameTest(templateName=SPACE,batchId="dragon_revision")
     public void offlineContributorAwardRequires20DamageAndSurvivesQueuedState(TestContext ctx){var at=ctx.getAbsolutePos(new BlockPos(5,5,5));var d=dragon(ctx,at,true);var enough=UUID.randomUUID();var low=UUID.randomUUID();DragonEncounter.data(d).damage.put(enough,20F);DragonEncounter.data(d).damage.put(low,19F);d.ticksSinceDeath=199;boolean loot=ctx.getWorld().getGameRules().getBoolean(GameRules.DO_MOB_LOOT);ctx.getWorld().getGameRules().get(GameRules.DO_MOB_LOOT).set(false,ctx.getWorld().getServer());try{DragonEncounter.deathTick(d);var queue=DragonRewardState.get(ctx.getWorld().getServer());ctx.assertTrue(queue.remove(enough)&&!queue.remove(low),"Offline threshold or queued award failed");ctx.assertTrue(DragonEncounter.data(d).rewarded,"No-loot setting repeated contribution awards");}finally{ctx.getWorld().getGameRules().get(GameRules.DO_MOB_LOOT).set(loot,ctx.getWorld().getServer());d.discard();}ctx.complete();}
     @GameTest(templateName=SPACE,batchId="dragon_revision")

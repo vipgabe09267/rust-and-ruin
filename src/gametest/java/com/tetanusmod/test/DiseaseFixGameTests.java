@@ -174,10 +174,60 @@ public class DiseaseFixGameTests implements FabricGameTest {
         }finally{TetanusMod.CONFIG.salmonellaChance=chance;player.discard();}ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
+    public void lockjawStopsBitesFromPlainAndCandleCake(TestContext ctx) {
+        var world = ctx.getWorld();
+        var pos = ctx.getAbsolutePos(new BlockPos(3, 3, 3));
+        var player = ctx.createMockSurvivalPlayer();
+        player.setPosition(Vec3d.ofBottomCenter(pos.south()));
+        var hit = new net.minecraft.util.hit.BlockHitResult(Vec3d.ofCenter(pos), Direction.SOUTH, pos, false);
+        world.setBlockState(pos.down(), net.minecraft.block.Blocks.STONE.getDefaultState());
+        for (var cake : java.util.List.of(net.minecraft.block.Blocks.CAKE, net.minecraft.block.Blocks.CANDLE_CAKE)) {
+            world.setBlockState(pos, cake.getDefaultState());
+            player.getHungerManager().setFoodLevel(10);
+            player.addStatusEffect(new StatusEffectInstance(TetanusMod.LOCKJAW, 80));
+            var state = world.getBlockState(pos);
+            ctx.assertTrue(!state.onUse(world, player, Hand.MAIN_HAND, hit).isAccepted()
+                            && world.getBlockState(pos).equals(state) && player.getHungerManager().getFoodLevel() == 10,
+                    "A placed cake bypassed Lockjaw: " + cake);
+            player.removeStatusEffect(TetanusMod.LOCKJAW);
+            ctx.assertTrue(state.onUse(world, player, Hand.MAIN_HAND, hit).isAccepted()
+                            && player.getHungerManager().getFoodLevel() == 12,
+                    "Cake eating did not resume after clearing Lockjaw: " + cake);
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName=EMPTY_STRUCTURE)
+    public void lockjawCancelsAnAlreadyStartedBiteWithoutConsumingFood(TestContext ctx) {
+        var player = ctx.createMockSurvivalPlayer();
+        var world = ctx.getWorld();
+        player.getHungerManager().setFoodLevel(10);
+        var food = new ItemStack(Items.BREAD, 16);
+        player.setStackInHand(Hand.OFF_HAND, food);
+        Items.BREAD.use(world, player, Hand.OFF_HAND);
+        ctx.assertTrue(player.isUsingItem(), "The control bite did not start");
+        player.addStatusEffect(new StatusEffectInstance(TetanusMod.LOCKJAW, 80));
+        player.tick();
+        ctx.assertTrue(!player.isUsingItem() && food.getCount() == 16 && player.getHungerManager().getFoodLevel() == 10,
+                "Lockjaw did not stop a bite already in progress");
+        player.removeStatusEffect(TetanusMod.LOCKJAW);
+        Items.BREAD.use(world, player, Hand.OFF_HAND);
+        ctx.assertTrue(player.isUsingItem(), "Eating did not resume after Lockjaw was cleared");
+        player.clearActiveItem();
+        ctx.complete();
+    }
+
+    @GameTest(templateName=EMPTY_STRUCTURE)
     public void actualSalmonellaTicksCauseNauseaVomitAndHungerLoss(TestContext ctx) {
         var player=ctx.createMockSurvivalPlayer();player.setHealth(20);player.getHungerManager().setFoodLevel(20);
+        player.setPosition(ctx.getAbsolute(new net.minecraft.util.math.Vec3d(3.5, 4, 3.5)));
+        player.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.BREAD, 64));
+        var area = player.getBoundingBox().expand(4);
         player.addStatusEffect(new StatusEffectInstance(TetanusMod.SALMONELLA,201));
         player.tick();player.tick();
+        ctx.assertTrue(player.getMainHandStack().getCount() == 64 && ctx.getWorld().getEntitiesByClass(
+                net.minecraft.entity.ItemEntity.class, area, entity -> entity.getStack().isFood()).isEmpty(),
+                "Vomiting dropped real food entities or consumed inventory items");
         ctx.assertTrue(player.hasStatusEffect(StatusEffects.NAUSEA)&&player.getHungerManager().getFoodLevel()==18&&player.getHealth()==19.5F,"Actual Salmonella ticks did not cause sickness and hunger loss");
         player.removeStatusEffect(TetanusMod.SALMONELLA);player.removeStatusEffect(StatusEffects.NAUSEA);SalmonellaEffect.flush(player);
         ctx.assertFalse(player.hasStatusEffect(StatusEffects.NAUSEA),"Cured Salmonella applied queued nausea");ctx.complete();

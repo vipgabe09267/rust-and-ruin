@@ -32,6 +32,7 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
@@ -48,7 +49,10 @@ public final class BossCombatGameTests implements FabricGameTest {
         var world = ctx.getWorld();
         var wither = EntityType.WITHER.create(world);
         var dragon = EntityType.ENDER_DRAGON.create(world);
-        var center = ctx.getAbsolute(new Vec3d(20.5, 32, 20.5));
+        // Keep the blast and both victims inside the fixture's actively tracked chunk.
+        var anchor = ctx.getAbsolutePos(new BlockPos(2, 0, 2));
+        var chunk = new ChunkPos(anchor);
+        var center = new Vec3d(chunk.getStartX() + 2.5, anchor.getY() + 32, chunk.getStartZ() + 7.5);
         wither.setPosition(center);
         dragon.setPosition(center);
         var cloud = new AreaEffectCloudEntity(world, center.x, center.y, center.z);
@@ -168,6 +172,7 @@ public final class BossCombatGameTests implements FabricGameTest {
     public void witherWindupCanBeDodgedAndEnrageSpeedsUpItsSkullBarrage(TestContext ctx) {
         var world = ctx.getWorld();
         var at = ctx.getAbsolute(new Vec3d(12.5, 24, 12.5));
+        floor(world, at);
         var scene = player(world, at);
         var actor = scene.player();
         var boss = EntityType.WITHER.create(world);
@@ -179,9 +184,12 @@ public final class BossCombatGameTests implements FabricGameTest {
             ctx.assertTrue(actor.getHealth() == actor.getMaxHealth(), "Vanilla Wither used a special attack");
             MobVariants.makePermanent(boss);
             var dodge = ready(false);
+            actor.setPosition(at.add(0, 10, 0));
             tick(boss, dodge, 28);
+            ctx.assertTrue(Math.abs(scene.connection().markerY - at.y) < 0.2, "Rustquake did not find terrain below a flying target");
             ctx.assertTrue(actor.getHealth() == actor.getMaxHealth(), "Rustquake hit before the visible warning ended");
-            ctx.assertTrue(scene.connection().markerPackets >= 20 && scene.connection().witherWarnings == 1,
+            ctx.assertTrue(scene.connection().markerPackets >= 20 && scene.connection().witherWarnings == 1
+                            && scene.connection().witherVolume == 1.0F,
                     "Wither did not send its dust ring and warning sound to the player");
             actor.setPosition(at.add(7, 0, 0));
             BossAbilities.tick(boss, dodge);
@@ -215,7 +223,8 @@ public final class BossCombatGameTests implements FabricGameTest {
     public void dragonRustfireUsesNativeDamageAndWingstormRespectsCover(TestContext ctx) {
         var world = ctx.getWorld();
         var at = ctx.getAbsolute(new Vec3d(15.5, 24, 15.5));
-        var scene = player(world, at);
+        floor(world, at);
+        var scene = player(world, at.add(0, 14, 0));
         var actor = scene.player();
         var dragon = EntityType.ENDER_DRAGON.create(world);
         dragon.setPosition(at.add(-10, 4, 0));
@@ -225,8 +234,11 @@ public final class BossCombatGameTests implements FabricGameTest {
             MobVariants.makePermanent(dragon);
             var fire = ready(false);
             BossAbilities.tick(dragon, fire);
-            ctx.assertTrue(scene.connection().markerPackets >= 20 && scene.connection().dragonWarnings == 1,
-                    "Dragon did not send its dust ring and warning sound to the player");
+            ctx.assertTrue(scene.connection().markerPackets >= 20 && scene.connection().dragonWarnings == 1
+                            && scene.connection().dragonVolume == 0.5F,
+                    "Dragon missed its dust warning or the warning was not half volume");
+            ctx.assertTrue(Math.abs(scene.connection().markerY - at.y) < 0.2,
+                    "Rustfire marked the air around a flying target instead of the floor");
             var interrupted = new NbtCompound();
             fire.write(interrupted);
             var reloaded = new BossAbilities.State();
@@ -236,16 +248,29 @@ public final class BossCombatGameTests implements FabricGameTest {
                     "Reload delivered an attack without a fresh warning");
             tick(dragon, fire, 32);
             var clouds = world.getEntitiesByClass(AreaEffectCloudEntity.class, area, cloud -> cloud.getOwner() == dragon);
-            ctx.assertTrue(clouds.size() == 1 && clouds.get(0).getDuration() == 140, "Dragon did not leave a bounded Rustfire cloud");
+            ctx.assertTrue(clouds.size() == 1 && clouds.get(0).getDuration() == 140
+                            && Math.abs(clouds.get(0).getY() - at.y) < 0.1,
+                    "Dragon did not leave a bounded Rustfire cloud on the terrain");
+            actor.setPosition(at);
             for (int i = 0; i < 5; i++) world.tickEntity(clouds.get(0));
             ctx.assertTrue(actor.getHealth() == 8, "Rustfire's native breath left " + actor.getHealth() + " health instead of 8");
             clouds.get(0).discard();
+
+            var obstructed = ready(false);
+            BossAbilities.tick(dragon, obstructed);
+            world.setBlockState(BlockPos.ofFloored(at), Blocks.STONE.getDefaultState());
+            tick(dragon, obstructed, 32);
+            world.setBlockState(BlockPos.ofFloored(at), Blocks.AIR.getDefaultState());
+            ctx.assertTrue(world.getEntitiesByClass(AreaEffectCloudEntity.class, area, cloud -> cloud.getOwner() == dragon).isEmpty(),
+                    "Rustfire still appeared inside a block placed during its warning");
 
             actor.setHealth(actor.getMaxHealth());
             actor.timeUntilRegen = 0;
             dragon.setHealth(500);
             var storm = ready(true);
+            actor.setPosition(at.add(0, 12, 0));
             BossAbilities.tick(dragon, storm);
+            ctx.assertTrue(Math.abs(scene.connection().markerY - at.y) < 0.2, "Wingstorm followed the flying player's height");
             actor.setPosition(at.add(4, 0, 0));
             world.setBlockState(wall, Blocks.STONE.getDefaultState());
             tick(dragon, storm, 30);
@@ -265,6 +290,13 @@ public final class BossCombatGameTests implements FabricGameTest {
             clean(actor);
         }
         ctx.complete();
+    }
+
+    private void floor(ServerWorld world, Vec3d at) {
+        BlockPos center = BlockPos.ofFloored(at).down();
+        for (int x = -8; x <= 8; x++) {
+            for (int z = -8; z <= 8; z++) world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState());
+        }
     }
 
     private BossAbilities.State ready(boolean alternate) {
@@ -294,16 +326,28 @@ public final class BossCombatGameTests implements FabricGameTest {
         int markerPackets;
         int witherWarnings;
         int dragonWarnings;
+        double markerY;
+        float dragonVolume;
+        float witherVolume;
 
         WarningConnection() { super(NetworkSide.SERVERBOUND); }
 
         @Override
         public void send(Packet<?> packet, PacketCallbacks callbacks) {
             if (packet instanceof ParticleS2CPacket particles && particles.getCount() == 1
-                    && particles.getParameters() instanceof DustParticleEffect) markerPackets++;
+                    && particles.getParameters() instanceof DustParticleEffect) {
+                markerPackets++;
+                markerY = particles.getY();
+            }
             if (packet instanceof PlaySoundS2CPacket sound) {
-                if (sound.getSound().value() == SoundEvents.ENTITY_WITHER_HURT) witherWarnings++;
-                if (sound.getSound().value() == SoundEvents.ENTITY_ENDER_DRAGON_GROWL) dragonWarnings++;
+                if (sound.getSound().value() == SoundEvents.ENTITY_WITHER_HURT) {
+                    witherWarnings++;
+                    witherVolume = sound.getVolume();
+                }
+                if (sound.getSound().value() == SoundEvents.ENTITY_ENDER_DRAGON_GROWL) {
+                    dragonWarnings++;
+                    dragonVolume = sound.getVolume();
+                }
             }
             super.send(packet, callbacks);
         }

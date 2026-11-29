@@ -8,9 +8,9 @@ if(!$Jar){$Jar=Join-Path $projectRoot "build/libs/rust-and-ruin-$releaseVersion.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $wrapperHash=(Get-FileHash -LiteralPath (Join-Path $projectRoot 'gradle/wrapper/gradle-wrapper.jar') -Algorithm SHA256).Hash
-if($wrapperHash-ne'AD16BCA46CB71BB5887C546860D93992AEEE35C1FDAF4A242B0A612375D937E0'){throw 'Wrapper JAR differs from official Gradle 8.14.6 checksum'}
+if($wrapperHash-ne'AD16BCA46CB71BB5887C546860D93992AEEE35C1FDAF4A242B0A612375D937E0'){throw 'Wrapper JAR differs from official Gradle 8.14.8 checksum'}
 $properties=[IO.File]::ReadAllText((Join-Path $projectRoot 'gradle/wrapper/gradle-wrapper.properties'))
-if(!$properties.Contains('distributionSha256Sum=7988ed071b2a07900e2ec715fca15c6ab72bce6db433af301fa7fa7e9407bd24')){throw 'Gradle distribution checksum is not pinned'}
+if(!$properties.Contains('distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.8-bin.zip')-or !$properties.Contains('distributionSha256Sum=94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651')){throw 'Gradle 8.14.8 distribution URL or checksum differs from the verified pin'}
 $archive=[IO.Compression.ZipFile]::OpenRead([IO.Path]::GetFullPath($Jar))
 function Read-JsonEntry($name){$entry=$archive.GetEntry($name);if(!$entry){throw "Missing $name"};$reader=[IO.StreamReader]::new($entry.Open());try{return($reader.ReadToEnd()|ConvertFrom-Json)}finally{$reader.Dispose()}}
 try {

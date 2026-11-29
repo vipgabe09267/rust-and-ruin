@@ -16,7 +16,7 @@ import net.minecraft.util.Rarity;
 /** Registry entries are additive so existing saves keep their original identities. */
 public final class DragonContent {
     private DragonContent(){}
-    public static final Block FORGE=Registry.register(Registries.BLOCK,TetanusMod.id("tetanus_wither_forging_table"),new WitherForgingBlock(FabricBlockSettings.copyOf(Blocks.NETHERITE_BLOCK).strength(30,1200)));
+    public static final Block FORGE=Registry.register(Registries.BLOCK,TetanusMod.id("tetanus_wither_forging_table"),new WitherForgingBlock(FabricBlockSettings.copyOf(Blocks.NETHERITE_BLOCK).strength(30,1200).nonOpaque()));
     public static final Item FORGE_ITEM=ModItems.register("tetanus_wither_forging_table",new BlockItem(FORGE,new Item.Settings().fireproof()));
     public static final Block EGG=Registry.register(Registries.BLOCK,TetanusMod.id("tetanized_dragon_egg"),new DragonEggBlock(FabricBlockSettings.copyOf(Blocks.DRAGON_EGG)));
     public static final Item EGG_ITEM=ModItems.register("tetanized_dragon_egg",new BlockItem(EGG,new Item.Settings().rarity(Rarity.EPIC).fireproof()));

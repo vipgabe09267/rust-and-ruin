@@ -87,9 +87,22 @@ public final class GraphicalMedicalAudit {
                 if(!(client.player.currentScreenHandler instanceof PrescriptionWriterScreenHandler menu)||phaseTicks<30)return false;
                 if(client.player.getInventory().count(MedicalWorkstations.PRESCRIPTION)!=2||menu.getSlot(0).getStack().getCount()!=1||menu.getSlot(1).hasStack()||menu.getSlot(2).hasStack())return false;
                 require(menu.getSlot(1).getStack().isEmpty()&&menu.getSlot(2).getStack().isEmpty(),"Native writing batch left an unpaid result");shot(client,"writer-crafted");client.player.closeHandledScreen();
-                pending=server(client,p->{scene.verifyWriting();scene.moveToMedic();return null;});next(5);
+                next(5);
             }
-            case 5->{if(done()){pending.join();pending=null;cameraTarget=scene.medic.getBoundingBox().getCenter();next(21);}}
+            case 5->{
+                if(pending==null){
+                    pending=server(client,p->{
+                        if(p.currentScreenHandler!=p.playerScreenHandler)return false;
+                        scene.verifyWriting();scene.moveToMedic();return true;
+                    });
+                    return false;
+                }
+                if(done()){
+                    boolean closed=Boolean.TRUE.equals(pending.join());
+                    pending=null;
+                    if(closed){cameraTarget=scene.medic.getBoundingBox().getCenter();next(21);}
+                }
+            }
             case 21->{
                 if(!at(client,scene.medicCamera)||phaseTicks<20)return false;
                 var board=client.world.getBlockState(NOTICE_BOARD);

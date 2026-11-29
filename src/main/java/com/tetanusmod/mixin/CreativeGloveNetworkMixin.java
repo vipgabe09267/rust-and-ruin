@@ -15,7 +15,7 @@ public abstract class CreativeGloveNetworkMixin {
     @Shadow public ServerPlayerEntity player;
     @Inject(method="onCreativeInventoryAction",at=@At("HEAD"),cancellable=true)
     private void gloves(CreativeInventoryActionC2SPacket packet,CallbackInfo ci){
-        if(packet.getSlot()!=46)return;
+        if(packet.getSlot()!=GloveInventory.SLOT)return;
         NetworkThreadUtils.forceMainThread(packet,(ServerPlayNetworkHandler)(Object)this,player.getServerWorld());
         ci.cancel();if(!player.interactionManager.isCreative()||player.isSpectator())return;
         var stack=packet.getItemStack();

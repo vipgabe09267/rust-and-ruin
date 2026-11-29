@@ -293,7 +293,7 @@ public final class GraphicalAcquisitionAudit {
             if(phaseTicks>120)throw new IllegalStateException("Native wire brush did not clean the acquired rusty item");
             server(client,()->{
                 var player=player(client);if(player.getOffHandStack().isOf(weatherInputs[brushIndex])){
-                    if(count(player,ModItems.RUST)!=brushIndex+1||player.getMainHandStack().getDamage()!=brushIndex+1)throw new IllegalStateException("Client brushing produced incorrect Rust or durability");brushDone=true;
+                    if(count(player,ModItems.RUST)>brushIndex+1||player.getMainHandStack().getDamage()!=brushIndex+1)throw new IllegalStateException("Client brushing produced excess Rust or incorrect durability");brushDone=true;
                 }
             });return false;
         }

@@ -4,7 +4,7 @@ Throw nails, set rusty traps, and fight infected creatures. **Rust & Ruin** adds
 
 ## Weapons that weather
 
-Fight with throwable nails, rebar, metal pipes, and spears. Leave supported metal equipment in water for **five seconds** or exposed rain for **fifteen seconds** to rust it. Rusty weapons can spread Tetanus. A wire brush cleans them and leaves Rust for crafting or placing on floors and walls. Wax clean equipment with honeycomb to delay corrosion.
+Fight with throwable nails, rebar, metal pipes, and spears. Leave supported metal equipment in water for **five seconds** or exposed rain for **fifteen seconds** to rust it. Rusty weapons can spread Tetanus. A wire brush cleans them. Every cleaned item rolls a **65% chance** to return one Rust, including each nail in a full stack. Wax clean equipment with honeycomb to delay corrosion.
 
 Set caltrops and barbed wire, or catch creatures and Survival players in **bear traps**. A trap snaps shut, holds its victim with Slowness X, and needs a **Trap Reset Tool** before it can catch someone else. Resetting opens the jaws and gives three seconds to move clear. Rusty traps can infect their victims.
 
@@ -16,8 +16,8 @@ The **Iron Spear** has seven base damage, a slower swing than an iron sword, and
 
 ## Three diseases, different problems
 
-- **Tetanus** lasts 5-10 minutes, causing stiffness, spasms, and rusty brown hearts. During the final 2-4 minutes, **Lockjaw Sonata** prevents eating. Tetanus Antitoxin cures both; milk cannot.
-- **Salmonella** causes vomiting, nausea, hunger loss, and light nonlethal damage. Raw Infected Meat causes Salmonella only. Cook it before eating.
+- **Tetanus** lasts 5-10 minutes, causing stiffness, spasms, and rusty brown hearts. During the final 2–4 minutes, **Lockjaw Sonata** blocks eating, including bites from placed cake. Tetanus Antitoxin cures both; milk cannot.
+- **Salmonella** causes cosmetic vomiting, nausea, hunger loss, and light nonlethal damage. Raw Infected Meat causes Salmonella only. Cook it before eating.
 - **Rabies** lasts until death or treatment with Rabies Cure. It removes one heart of maximum health each minute until two hearts remain, then causes recurring nausea. Rabies deals no direct damage. Hearts turn purple-red.
 
 Equip **Protective Gloves** in their dedicated inventory slot. They have 192 durability, appear on your character, and accept Unbreaking and Mending. Separate Tetanus and Rabies vaccines lower the risk of a new infection; they do not cure an existing one. Vaccination is protection, not immunity.
@@ -91,11 +91,11 @@ Netherite Block  Anvil                 Netherite Block
 
 At the table, combine **one End Crystal + one Rust + one netherite ingot** into one **Tetanized End Crystal**. Make four and place them in the ordinary dragon-respawn positions around the End exit portal. **All four must be tetanized**; mixed crystals summon an ordinary dragon. A special ritual also converts the ten pillar-top healing crystals. Their explosions can spread Tetanus only when the blast actually damages a creature.
 
-The **Tetanized Ender Dragon** has **1,100 health**, a rust-and-purple boss bar, and attacks that spread Tetanus. A close pass has a **15%** chance to grab a nearby Survival player, lift them **ten blocks**, and drop them. A successful grab starts a **120-second cooldown**. Its native dragon XP sequence is preserved.
+The **Tetanized Ender Dragon** has **1,100 health**, a rust-and-purple boss bar, and attacks that spread Tetanus. A close pass has a **15%** chance to grab a nearby Survival player in the open. The dragon carries them in its mouth, lifts them **ten blocks**, then drops them. A successful grab starts a **120-second cooldown**. The dragon plays at half volume and drops **twice the usual XP**, including **1,000 XP** on repeat fights with mob loot enabled. Orbs land outside the exit fountain.
 
-The dragon deals **double damage** with its boss-owned hits, including bites, wing hits, and breath. **Rustfire** leaves a damaging breath pool for **seven seconds**. **Wingstorm** hits a wider circle and knocks players outward. Both give a sound cue and a purple ring before they land. At half health, the dragon enrages and the wait after each special attack drops from **18 to 11 seconds**.
+The dragon deals **double damage** with its boss-owned hits, including bites, wing hits, and breath. **Rustfire** leaves a damaging breath pool for **seven seconds**. **Wingstorm** hits a wider circle and knocks players outward. Both mark the ground with a purple ring and play a warning sound before impact. At half health, the dragon enrages and the wait after each special attack drops from **18 to 11 seconds**.
 
-With mob loot enabled, every special-dragon defeat drops one placeable **Tetanized Dragon Egg** and one **Tetanus Overload Sword**, including repeat fights. These are shared boss drops, placed on solid ground outside the exit fountain. They glow and do not despawn. The egg keeps the vanilla black shape with small rust chips, and a slower, reverberant victory cue plays nearby.
+With mob loot enabled, every special-dragon defeat drops one placeable **Tetanized Dragon Egg** and one **Tetanus Overload Sword**, including repeat fights. These are shared boss drops, placed on solid ground outside the exit fountain. They glow and do not despawn. The egg has a dark, rust-flecked shell, and a slower, reverberant victory cue plays nearby.
 
 The sword has **12 attack damage**, **2.3 attack speed**, **4,062 durability**, and **Tetanus II** already applied. Add compatible sword enchantments and repair it with **netherite blocks at an anvil** or Mending. Netherite ingots do not repair it.
 
@@ -107,7 +107,7 @@ The steel-panel menu separates the primary effect from its **II / III / IV** lev
 
 An active beacon automatically grants **Tetanus Resistance**, independently of your chosen power.
 
-## Advancements for questionable decisions
+## Advancements
 
 Press **L** by default and select **Rust & Ruin**. The tab appears after you join a world. Drag or scroll to move around, hold **Shift** while scrolling to move sideways, and press **Home** to return to the start when Home is available. Hover an icon for its goal.
 

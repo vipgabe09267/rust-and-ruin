@@ -80,16 +80,49 @@ public class BalanceGameTests implements FabricGameTest {
         ctx.assertTrue(drops.stream().anyMatch(e->e.getStack().isOf(ModItems.RUST)),"Rust reward missing");ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
-    public void brushingGivesExactlyOneRust(TestContext ctx) {
-        var player=ctx.createMockSurvivalPlayer();
-        player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.WIRE_BRUSH));
-        player.setStackInHand(Hand.OFF_HAND,new ItemStack(ModItems.RUSTED_NAIL,8));
-        ModItems.WIRE_BRUSH.use(ctx.getWorld(),player,Hand.MAIN_HAND);
-        ctx.assertTrue(player.getOffHandStack().isOf(ModItems.NAIL)&&player.getOffHandStack().getCount()==8,"Brush failed to clean stack");
-        int rust=0;for(int i=0;i<player.getInventory().size();i++)if(player.getInventory().getStack(i).isOf(ModItems.RUST))rust+=player.getInventory().getStack(i).getCount();
-        ctx.assertTrue(rust==1,"Cleaning should return exactly one Rust");
-        ModItems.WIRE_BRUSH.use(ctx.getWorld(),player,Hand.MAIN_HAND);
-        ctx.assertTrue(player.getMainHandStack().getDamage()==8,"Clean items consumed brush durability");ctx.complete();
+    public void brushRollsForEveryNailEvenWhenSomeRustHasToDrop(TestContext ctx) {
+        var player = ctx.createMockCreativeServerPlayerInWorld();
+        player.getAbilities().creativeMode = false;
+        var world = ctx.getWorld();
+        var pos = ctx.getAbsolute(new Vec3d(3.5, 4, 3.5));
+        player.setPosition(pos);
+        for (int slot = 0; slot < 36; slot++) player.getInventory().setStack(slot, new ItemStack(Items.STONE, 64));
+        player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.WIRE_BRUSH));
+        player.getInventory().setStack(1, new ItemStack(ModItems.RUST, 60));
+        player.setStackInHand(Hand.OFF_HAND, new ItemStack(ModItems.RUSTED_NAIL, 64));
+
+        long seed = 1228;
+        var expectedRolls = net.minecraft.util.math.random.Random.create(seed);
+        int expected = 0;
+        for (int i = 0; i < 64; i++) if (expectedRolls.nextFloat() < 0.65F) expected++;
+        player.getRandom().setSeed(seed);
+        ModItems.WIRE_BRUSH.use(world, player, Hand.MAIN_HAND);
+        var overflow = drops(ctx, pos).stream().filter(item -> item.getStack().isOf(ModItems.RUST)).toList();
+        try {
+            ctx.assertTrue(expected > 4 && expected < 64, "Fixture must produce successes and misses");
+            ctx.assertTrue(player.getOffHandStack().isOf(ModItems.NAIL) && player.getOffHandStack().getCount() == 64,
+                    "The brush failed to clean the entire stack");
+            ctx.assertTrue(player.getInventory().count(ModItems.RUST) == 64
+                    && overflow.stream().mapToInt(item -> item.getStack().getCount()).sum() == expected - 4,
+                    "The full inventory lost some independently rolled rust");
+            ModItems.WIRE_BRUSH.use(world, player, Hand.MAIN_HAND);
+            ctx.assertTrue(player.getMainHandStack().getDamage() == 64, "Clean items consumed extra brush durability");
+        } finally {
+            overflow.forEach(Entity::discard);
+        }
+        player.getInventory().setStack(1, ItemStack.EMPTY);
+        player.setStackInHand(Hand.OFF_HAND, new ItemStack(ModItems.RUSTED_NAIL));
+        player.getRandom().setSeed(0);
+        ModItems.WIRE_BRUSH.use(world, player, Hand.MAIN_HAND);
+        ctx.assertTrue(player.getOffHandStack().isOf(ModItems.NAIL) && player.getInventory().count(ModItems.RUST) == 0,
+                "An unsuccessful single-nail roll produced rust or failed to clean");
+        player.setStackInHand(Hand.OFF_HAND, new ItemStack(ModItems.RUSTED_NAIL));
+        player.getRandom().setSeed(4096);
+        ModItems.WIRE_BRUSH.use(world, player, Hand.MAIN_HAND);
+        ctx.assertTrue(player.getInventory().count(ModItems.RUST) == 1 && player.getMainHandStack().getDamage() == 66,
+                "A successful single-nail roll did not return exactly one rust");
+        player.discard();
+        ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void fishingSalvageChanceAndNoDuplication(TestContext ctx) {

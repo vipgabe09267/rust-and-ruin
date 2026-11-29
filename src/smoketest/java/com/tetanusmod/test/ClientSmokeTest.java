@@ -30,6 +30,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
     private GraphicalAdvancementAudit graphicalAdvancements;
     private GraphicalDespawnAudit graphicalDespawn;
     private GraphicalGloveAudit graphicalGloves;
+    private GraphicalGloveInventoryAudit gloveInventory;
     private GraphicalTrapRegressionAudit trapRegression;
     private GraphicalCombatRegressionAudit combatRegression;
     private GraphicalCampDiscoveryAudit campDiscovery;
@@ -85,6 +86,11 @@ public final class ClientSmokeTest implements ClientModInitializer {
                         if(graphicalCrafting==null){graphicalCrafting=new GraphicalCraftingAudit();graphicalCrafting.start(client);}
                         if(!graphicalCrafting.tick(client))return;
                         finish(client,"PASS: focused graphical profile=layout-crafting; all30 displayed advancements, native vanilla tabs, four GUI scales and actual ordinary recipe transactions");return;
+                    }
+                    if(focus.equals("dragon-egg")){
+                        if(dragonRitual==null){dragonRitual=new GraphicalDragonRitualAudit();dragonRitual.start(client,true);}
+                        if(!dragonRitual.tick(client))return;
+                        finish(client,"PASS: native placement and connected rendering of the repainted Tetanized Dragon Egg");return;
                     }
                     if(focus.equals("dragon-ritual")||focus.equals("expansion-journey")||focus.equals("expansion-complete")){
                         if(focus.equals("expansion-journey")){
@@ -178,6 +184,11 @@ public final class ClientSmokeTest implements ClientModInitializer {
                         if(clinicFacing==null){clinicFacing=new GraphicalClinicFacingAudit();clinicFacing.start(client);}
                         if(!clinicFacing.tick(client))return;
                         finish(client,"PASS: focused graphical profile=clinic; five native biome clinic templates and both cabinet halves face their interior aisles");return;
+                    }
+                    if(focus.equals("glove-inventory")){
+                        if(gloveInventory==null)gloveInventory=new GraphicalGloveInventoryAudit();
+                        if(!gloveInventory.tick(client))return;
+                        finish(client,"PASS: native Creative catalog glove update, pickup and re-equip, with matching Creative and Survival equipment");return;
                     }
                     if(focus.equals("gloves")){
                         if(graphicalGloves==null){graphicalGloves=new GraphicalGloveAudit();graphicalGloves.start(client);}

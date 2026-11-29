@@ -109,13 +109,16 @@ public class ComprehensiveAcquisitionGameTests implements FabricGameTest {
             var player=ctx.createMockCreativeServerPlayerInWorld();player.getAbilities().creativeMode=false;player.setPosition(ctx.getAbsolute(new Vec3d(13,6,13)));
             try{
                 player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.WIRE_BRUSH));
+                int expectedRust = 0;
                 for(int i=0;i<inputs.length;i++){
+                    player.getRandom().setSeed(4096 + i);
+                    if (net.minecraft.util.math.random.Random.create(4096 + i).nextFloat() < 0.65F) expectedRust++;
                     var entity=drops.get(i);var expected=RustingSystem.rusted(inputs[i]);ctx.assertTrue(entity.isAlive()&&entity.getStack().isOf(expected),"Water did not produce "+Registries.ITEM.getId(expected)+"; actual="+entity.getStack()+" at "+entity.getPos()+" age="+entity.age);
                     player.setStackInHand(Hand.OFF_HAND,entity.getStack().copy());entity.discard();
                     ModItems.WIRE_BRUSH.use(ctx.getWorld(),player,Hand.MAIN_HAND);
                     ctx.assertTrue(player.getOffHandStack().isOf(inputs[i])&&player.getOffHandStack().getName().getString().equals("weathered specimen "+i),"Brush failed to restore the acquired item and its name");
                 }
-                ctx.assertTrue(count(player,ModItems.RUST)==9&&player.getMainHandStack().getDamage()==9,"Nine conversions did not yield nine Rust at nine brush durability");
+                ctx.assertTrue(count(player,ModItems.RUST)==expectedRust&&player.getMainHandStack().getDamage()==9,"Nine conversions did not match their Rust rolls or durability");
             }finally{cleanupPlayer(player);drops.forEach(Entity::discard);}
             ctx.complete();
         });

@@ -58,6 +58,13 @@ public final class TetanusMod implements ModInitializer {
         return Registry.register(Registries.ITEM, id(name), item);
     }
 
+    public static boolean tryBlockEating(net.minecraft.entity.player.PlayerEntity player, @org.jetbrains.annotations.Nullable net.minecraft.util.Hand hand) {
+        if (!player.hasStatusEffect(LOCKJAW) && ((InfectionState) player).tetanus$getLockjaw() <= 0) return false;
+        if (player.getWorld().isClient && hand != null) LOCKJAW_GESTURE.accept(hand);
+        else player.sendMessage(net.minecraft.text.Text.translatable("message.tetanusmod.lockjaw"), true);
+        return true;
+    }
+
     @Override
     public void onInitialize() {
         com.tetanusmod.expansion.ExpansionEffects.initialize();
@@ -90,9 +97,7 @@ public final class TetanusMod implements ModInitializer {
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
             var stack = player.getStackInHand(hand);
-            if (stack.isFood() && (player.hasStatusEffect(LOCKJAW) || ((InfectionState) player).tetanus$getLockjaw() > 0)) {
-                if(world.isClient)LOCKJAW_GESTURE.accept(hand);
-                if(!world.isClient)player.sendMessage(net.minecraft.text.Text.translatable("message.tetanusmod.lockjaw"),true);
+            if (stack.isFood() && tryBlockEating(player, hand)) {
                 return net.minecraft.util.TypedActionResult.fail(stack);
             }
             return net.minecraft.util.TypedActionResult.pass(stack);

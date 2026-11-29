@@ -1,3 +1,4 @@
+param([switch]$EggOnly)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../src/main/resources'))
@@ -10,27 +11,39 @@ function Sprite($name){
  try{$draw.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::NearestNeighbor;$draw.PixelOffsetMode=[Drawing.Drawing2D.PixelOffsetMode]::Half;$draw.CompositingMode=[Drawing.Drawing2D.CompositingMode]::SourceCopy;$draw.DrawImage($image,[Drawing.Rectangle]::new(0,0,64,64))}finally{$draw.Dispose()}
  try{$out.Save((Join-Path $root "assets/tetanusmod/textures/item/$name.png"),[Drawing.Imaging.ImageFormat]::Png)}finally{$out.Dispose()}}finally{$image.Dispose()}
 }
+function EggAssets {
+    $texture = 'tetanusmod:block/tetanized_dragon_egg'
+    Json 'assets/tetanusmod/models/block/tetanized_dragon_egg.json' ([ordered]@{
+        parent = 'minecraft:block/dragon_egg'
+        textures = [ordered]@{all=$texture;particle=$texture}
+    })
+    $shell = @('#17141d','#1f1a24','#29222e','#322937','#393041') | ForEach-Object {[Drawing.ColorTranslator]::FromHtml($_)}
+    $rust = @('#3a2425','#68392d','#965439','#b76f49') | ForEach-Object {[Drawing.ColorTranslator]::FromHtml($_)}
+    $chips = @(
+        @(5,3,0),@(4,4,0),@(5,4,2),@(6,4,1),@(4,5,1),@(5,5,3),@(6,5,0),@(5,6,1),
+        @(10,6,0),@(11,6,1),@(12,6,0),@(10,7,2),@(11,7,3),@(12,7,1),@(11,8,0),
+        @(6,9,0),@(7,9,1),@(5,10,1),@(6,10,2),@(7,10,0),@(6,11,1),
+        @(9,12,0),@(10,12,1),@(9,13,2),@(8,14,1),@(9,14,0),
+        @(7,1,0),@(8,1,2),@(3,7,1),@(13,10,1),@(8,8,1)
+    )
+    $image = [Drawing.Bitmap]::new(16,16,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    try {
+        for($y=0;$y-lt 16;$y++){
+            for($x=0;$x-lt 16;$x++){
+                $grain = ($x*7+$y*11+$x*$y*3)%19
+                $shade = if($grain -lt 3){0} elseif($grain -lt 10){1} elseif($grain -lt 16){2} elseif($grain -lt 18){3} else {4}
+                $image.SetPixel($x,$y,$shell[$shade])
+            }
+        }
+        foreach($chip in $chips){$image.SetPixel($chip[0],$chip[1],$rust[$chip[2]])}
+        $image.Save((Join-Path $root 'assets/tetanusmod/textures/block/tetanized_dragon_egg.png'),[Drawing.Imaging.ImageFormat]::Png)
+    } finally {$image.Dispose()}
+}
+if($EggOnly){EggAssets;return}
 foreach($name in @('tetanus_overload_sword','medical_prescription')){Sprite $name}
 Json 'assets/tetanusmod/models/item/tetanus_overload_sword.json' @{parent='minecraft:item/handheld';textures=@{layer0='tetanusmod:item/tetanus_overload_sword'}}
 Json 'assets/tetanusmod/models/item/tetanized_end_crystal.json' @{parent='minecraft:item/generated';textures=@{layer0='minecraft:item/end_crystal'}}
-# Preserve the vanilla black egg silhouette and UVs; restrained modelled rust chips
-# distinguish the trophy without turning the entire shell into an orange iron block.
-$eggParts=@()
-foreach($layer in @(@(6,15,6,10,16,10),@(5,14,5,11,15,11),@(5,13,5,11,14,11),@(3,11,3,13,13,13),@(2,8,2,14,11,14),@(1,3,1,15,8,15),@(2,1,2,14,3,14),@(3,0,3,13,1,13))){
- $from=@($layer[0],$layer[1],$layer[2]);$to=@($layer[3],$layer[4],$layer[5]);$f=@{}
- foreach($side in @('north','south','east','west')){$f[$side]=@{texture='#all';uv=@($from[0],$from[1],$to[0],$to[1])}}
- foreach($side in @('up','down')){$f[$side]=@{texture='#all';uv=@($from[0],$from[2],$to[0],$to[2])}}
- $eggParts+=@{from=$from;to=$to;faces=$f}
-}
-# Tiny flush surface facets: no protruding spikes, changed shape or new image texture.
-foreach($chip in @(@(4,4,1,1.1,1.6),@(9,5,1,1.8,.6),@(10,7,1,.7,.9),@(6,9,2,.8,1.4),@(9,11,3,.7,1),@(7,14,5,.5,.6))){
- $a=[double]$chip[0];$y=[double]$chip[1];$edge=[double]$chip[2];$w=[double]$chip[3];$h=[double]$chip[4]
- $face=@{north=@{texture='#rust';uv=@(3,4,7,8)}};$eggParts+=@{from=@($a,$y,($edge-.008));to=@(($a+$w),($y+$h),($edge-.008));faces=$face}
- $face=@{east=@{texture='#rust';uv=@(4,3,8,7)}};$eggParts+=@{from=@((16-$edge+.008),$y,$a);to=@((16-$edge+.008),($y+$h),($a+$w));faces=$face}
- $face=@{south=@{texture='#rust';uv=@(3,5,7,9)}};$eggParts+=@{from=@((16-$a-$w),$y,(16-$edge+.008));to=@((16-$a),($y+$h),(16-$edge+.008));faces=$face}
- $face=@{west=@{texture='#rust';uv=@(4,3,8,7)}};$eggParts+=@{from=@(($edge-.008),$y,(16-$a-$w));to=@(($edge-.008),($y+$h),(16-$a));faces=$face}
-}
-Json 'assets/tetanusmod/models/block/tetanized_dragon_egg.json' @{parent='minecraft:block/block';textures=@{all='minecraft:block/dragon_egg';rust='tetanusmod:block/rusted_iron_block';particle='minecraft:block/dragon_egg'};elements=$eggParts}
+EggAssets
 Json 'assets/tetanusmod/models/item/tetanized_dragon_egg.json' @{parent='tetanusmod:block/tetanized_dragon_egg'}
 Json 'assets/tetanusmod/blockstates/tetanized_dragon_egg.json' @{variants=@{''=@{model='tetanusmod:block/tetanized_dragon_egg'}}}
 function Cube($from,$to,$texture){$faces=@{};foreach($side in @('north','south','east','west','up','down')){$faces[$side]=@{texture=$texture}};return @{from=$from;to=$to;faces=$faces}}

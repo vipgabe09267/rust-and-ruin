@@ -1,3 +1,15 @@
+# 0.1.3-beta
+
+- Wire-brushing rolls a 65% chance of one Rust per item, even when brushing a full stack of nails.
+- Rustfire, Wingstorm, and Rustquake land on solid terrain and cancel if their marked surface is destroyed or covered.
+- The Tetanized Ender Dragon carries caught players in its mouth, lifts them ten blocks, then drops them. Solid cover blocks grabs.
+- The dragon plays at half volume and drops twice the usual XP. XP and trophies land outside the exit portal.
+- Fixed the forging table's see-through faces and repainted the Tetanized Dragon Egg.
+- Lockjaw interrupts eating and blocks bites from placed cake. Salmonella vomiting uses particles and sound without dropping food.
+- Protective Gloves stay equipped when switching between Creative and Survival.
+
+Build tooling now uses Gradle 8.14.8 for its security fixes.
+
 # 0.1.2-beta
 
 - Remove Medical Prescription sales from current and saved medic catalogues. Write prescriptions at a Prescription Writer and use them to pay for treatment.

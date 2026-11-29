@@ -8,7 +8,7 @@ import net.minecraft.util.math.RotationAxis;
 public final class LockjawAttempt {
     private static Hand hand=Hand.MAIN_HAND;
     private static int ticks;
-    public static void begin(Hand attempted){hand=attempted;ticks=14;}
+    public static void begin(Hand attempted){if(ticks>0&&hand==attempted)return;hand=attempted;ticks=14;}
     public static void tick(){if(ticks>0)ticks--;}
     public static void clear(){ticks=0;}
     public static boolean active(){return ticks>0;}
