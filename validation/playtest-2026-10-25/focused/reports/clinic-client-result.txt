@@ -1,1 +1,0 @@
-PASS: focused graphical profile=clinic; five native biome clinic templates and both cabinet halves face their interior aisles

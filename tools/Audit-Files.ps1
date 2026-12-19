@@ -20,48 +20,40 @@ try {
         $path=Join-Path $projectRoot $relative
         if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing tracked file: $relative"}
         $extension=[IO.Path]::GetExtension($relative).ToLowerInvariant()
-        $check='File inventory and encoding; execution reviewed separately'
+        $check='File inventory and encoding'
         if($extension-notin@('.png','.mp3','.ogg','.wav','.jar','.nbt')) {
             $bytes=[IO.File]::ReadAllBytes($path)
-            $originalLog=$extension-eq'.log'-and($relative-match'^validation/(camp-audio|clinic-advancements)-2026-10-25/evidence/[^/]+\.log$'-or$relative-match'^validation/(boss-fixes|release-ready)-2026-11-14/logs/(?:raw/)?(?:(?:final|pre-final)/)?[^/]+\.log$'-or$relative-match'^validation/expansion-2026-11-14/reports/[^/]+\.log$')
-            if($originalLog-and$bytes.Length-ge2-and$bytes[0]-eq255-and$bytes[1]-eq254){
-                # Native Windows PowerShell receipts retain their original UTF-16LE bytes.
-                $contents=[Text.UnicodeEncoding]::new($false,$true,$true).GetString($bytes)
-                $check='Original UTF-16LE execution log; strict decoding and text integrity checked'
-            }else{$contents=$utf8.GetString($bytes)}
+            $contents=$utf8.GetString($bytes)
             if($contents.Contains([char]0)){throw "NUL in text file: $relative"}
             if($contents-match'(?m)^(<<<<<<< |=======\s*$|>>>>>>> )'){throw "Conflict marker: $relative"}
-            # Preserve glyphs already emitted by the native console in immutable receipts.
-            if(!$originalLog-and$contents.Contains([char]0xFFFD)){throw "Replacement character in text: $relative"}
+            if($contents.Contains([char]0xFFFD)){throw "Replacement character in text: $relative"}
         }
         switch($extension) {
             '.json' {
-                # Original UTF-8 receipts may retain a BOM; decode strictly, then remove
-                # only that leading encoding marker before parsing their unchanged bytes.
                 $jsonText=$contents
                 if($jsonText.StartsWith([string][char]0xFEFF,[StringComparison]::Ordinal)){$jsonText=$jsonText.Substring(1)}
                 try{$null=$jsonParser.DeserializeObject($jsonText)}
                 catch{throw "Invalid JSON in ${relative}: $($_.Exception.Message)"}
-                $check='Parsed JSON; resource references checked by Gradle and runtime'
+                $check='Parsed JSON'
             }
             '.wav' {
                 $wave=[IO.File]::ReadAllBytes($path)
                 if($wave.Length-lt44-or[Text.Encoding]::ASCII.GetString($wave,0,4)-ne'RIFF'-or[Text.Encoding]::ASCII.GetString($wave,8,4)-ne'WAVE'-or[BitConverter]::ToUInt32($wave,4)-ne$wave.Length-8){throw "Invalid RIFF/WAVE header: $relative"}
-                $check='RIFF/WAVE source header validated; full audio decode recorded separately'
+                $check='RIFF/WAVE header'
             }
             '.xml' {$null=[xml]$contents;$check='Parsed XML report'}
             '.ps1' {
                 $tokens=$null;$errors=$null
                 $null=[Management.Automation.Language.Parser]::ParseInput($contents,[ref]$tokens,[ref]$errors)
                 if($errors.Count){throw "PowerShell syntax error in ${relative}: $($errors[0].Message)"}
-                $check='PowerShell syntax parsed; manual review recorded separately'
+                $check='PowerShell syntax'
             }
             '.java' {
                 foreach($match in [regex]::Matches($contents,'Text\.translatable\("((?:tooltip|message|guide|commands|gui|advancements|effect|item|block|entity|jei|enchantment|subtitles)\.(?:tetanusmod|rustandruin)\.[^"\r\n]+)"')) {
                     $key=$match.Groups[1].Value
                     if(!$key.EndsWith('.')-and!$lang.PSObject.Properties[$key]){throw "Missing translation $key used by $relative"}
                 }
-                $check='UTF-8 and static translation keys; compilation and manual review recorded separately'
+                $check='UTF-8 and static translation keys'
             }
             '.png' {
                 $image=[Drawing.Bitmap]::FromFile($path)
@@ -77,12 +69,12 @@ try {
             '.nbt' {
                 $bytes=[IO.File]::ReadAllBytes($path)
                 if($bytes.Length-lt 3-or$bytes[0]-ne 31-or$bytes[1]-ne 139){throw "Structure is not gzip NBT: $relative"}
-                $check='Gzip NBT header; structure runtime checks recorded separately'
+                $check='Gzip NBT header'
             }
-            '.mp3' {$check='Source audio; decoded separately with FFprobe/FFmpeg'}
-            '.ogg' {$check='Packaged audio; decoded separately with FFprobe/FFmpeg'}
-            '.jar' {$check='Official Gradle wrapper checksum checked by Audit-Release'}
-            '.cs' {$check='UTF-8; compilation and resource-generation results recorded separately'}
+            '.mp3' {$check='Source audio'}
+            '.ogg' {$check='Packaged audio'}
+            '.jar' {$check='Gradle wrapper'}
+            '.cs' {$check='UTF-8'}
             '.md' {
                 foreach($match in [regex]::Matches($contents,'!?\[[^\]]*\]\(([^)]+)\)')) {
                     $target=$match.Groups[1].Value
@@ -90,12 +82,12 @@ try {
                     $target=($target-split'#',2)[0]
                     if($target-and!(Test-Path -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($path)) $target))){throw "Broken local link $target in $relative"}
                 }
-                $check='UTF-8 and local links checked; prose reviewed separately'
+                $check='UTF-8 and local links'
             }
         }
         $inventory+=[pscustomobject]@{Path=$relative;Bytes=(Get-Item -LiteralPath $path).Length;SHA256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash;Check=$check}
     }
-    $result=[pscustomobject]@{Result='PASS';Files=$inventory.Count;Scope='Tracked files plus new nonignored project files; compiler/runtime checks run separately';Inventory=$inventory}
+    $result=[pscustomobject]@{Result='PASS';Files=$inventory.Count;Scope='Tracked files and new nonignored files';Inventory=$inventory}
     $json=$result|ConvertTo-Json -Depth 6
     if($Report){
         $reportPath=[IO.Path]::GetFullPath($Report)

@@ -1,6 +1,6 @@
 # Crafting and brewing guide
 
-All recipes are for Rust & Ruin **0.1.2-beta**, Minecraft 1.20.1 Fabric. JEI and REI show crafting, cooking, brewing, rusting, wax coating, arrow smithing, prescription writing, and crystal forging. Crafting recipes unlock when iron is acquired.
+These recipes apply to Rust & Ruin on Minecraft 1.20.1 with Fabric. JEI and REI show crafting, cooking, brewing, rusting, wax coating, arrow smithing, prescription writing, and crystal forging. Crafting recipes unlock when iron is acquired.
 
 ## Weapons and equipment
 

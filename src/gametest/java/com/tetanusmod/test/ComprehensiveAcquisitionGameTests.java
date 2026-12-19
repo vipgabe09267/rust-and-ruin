@@ -37,29 +37,44 @@ public class ComprehensiveAcquisitionGameTests implements FabricGameTest {
     }
     private int count(net.minecraft.entity.player.PlayerEntity player,Item item){int count=0;for(int i=0;i<player.getInventory().size();i++)if(player.getInventory().getStack(i).isOf(item))count+=player.getInventory().getStack(i).getCount();return count;}
     @GameTest(templateName=EMPTY_STRUCTURE,batchId="release_acquisition")
-    public void everyRegisteredItemHasAnExplicitAcquisitionRoute(TestContext ctx)throws Exception{
-        var recipes=new HashMap<Item,List<String>>();
-        for(var recipe:ctx.getWorld().getRecipeManager().values())if(recipe.getId().getNamespace().equals(TetanusMod.MOD_ID)){
-            var output=recipe.getOutput(ctx.getWorld().getRegistryManager());
-            if(!output.isEmpty())recipes.computeIfAbsent(output.getItem(),key->new ArrayList<>()).add(recipe.getId().toString());
+    public void everyRegisteredItemHasAnExplicitAcquisitionRoute(TestContext ctx) {
+        var world = ctx.getWorld();
+        var crafted = new HashSet<Item>();
+        for (var recipe : world.getRecipeManager().values()) {
+            if (!recipe.getId().getNamespace().equals(TetanusMod.MOD_ID)) continue;
+            var output = recipe.getOutput(world.getRegistryManager());
+            if (!output.isEmpty()) crafted.add(output.getItem());
         }
-        var special=Map.of(ModItems.RUST,"wire-brush byproduct; permanent hostile salvage",ModItems.RUSTY_FISHING_HOOK,"15% fishing-rod water salvage; fisherman trade",ModItems.COW_MANURE,"glass-bottle interaction with cow",ModItems.TETANIZED_WITHER_STAR,"guaranteed Tetanized Wither drop",ModItems.INFECTED_MEAT,"permanent Tetanized animal drop",ExpansionItems.RABID_MEAT,"Rabid animal drop",ExpansionItems.RABIES_CURE,"randomized medic treatment trade",com.tetanusmod.dragon.DragonContent.EGG_ITEM,"guaranteed Tetanized Dragon drop",com.tetanusmod.dragon.DragonContent.SWORD,"guaranteed Tetanized Dragon drop");
-        var rows=new TreeMap<String,String>();int eggs=0,legacy=0;
-        for(var item:ModItems.ALL){
-            String route=null;
-            if(item instanceof VariantSpawnEggItem){route="Creative spawn-egg tab; intentionally no Survival recipe";eggs++;}
-            else if(ModIronTools.isRusted(item)){route="retired compatibility item; existing worlds and operator give only";legacy++;}
-            else if(recipes.containsKey(item)){route="recipe: "+String.join(", ",recipes.get(item));}
-            else if(special.containsKey(item)){route=special.get(item);}
-            else{var clean=RustingSystem.clean(item);if(clean!=null&&RustingSystem.rusted(clean)==item)route="weathering: "+Registries.ITEM.getId(clean)+" in water/rain";}
-            ctx.assertTrue(route!=null,"Unclassified or inaccessible registered item: "+Registries.ITEM.getId(item));
-            rows.put(Registries.ITEM.getId(item).toString(),route);
+        Set<Item> dropsAndTrades = Set.of(
+                ModItems.RUST, ModItems.RUSTY_FISHING_HOOK, ModItems.COW_MANURE,
+                ModItems.TETANIZED_WITHER_STAR, ModItems.INFECTED_MEAT, ExpansionItems.RABID_MEAT,
+                ExpansionItems.RABIES_CURE, com.tetanusmod.dragon.DragonContent.EGG_ITEM,
+                com.tetanusmod.dragon.DragonContent.SWORD);
+
+        int eggs = 0, legacy = 0;
+        for (var item : ModItems.ALL) {
+            if (item instanceof VariantSpawnEggItem) {
+                eggs++;
+            } else if (ModIronTools.isRusted(item)) {
+                legacy++;
+            } else if (!crafted.contains(item) && !dropsAndTrades.contains(item)) {
+                var clean = RustingSystem.clean(item);
+                ctx.assertTrue(clean != null && RustingSystem.rusted(clean) == item,
+                        "Unclassified or inaccessible registered item: " + Registries.ITEM.getId(item));
+            }
         }
-        long registered=Registries.ITEM.stream().filter(item->Registries.ITEM.getId(item).getNamespace().equals(TetanusMod.MOD_ID)).count();
-        ctx.assertTrue(rows.size()==registered,"ModItems.ALL omits a registered mod item");ctx.assertTrue(legacy==5&&eggs>90,"Compatibility/Creative inventory changed unexpectedly");
-        var report=new StringBuilder("id\tacquisition\n");rows.forEach((id,route)->report.append(id).append('\t').append(route).append('\n'));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("..","acquisition-items-2026-10-24.tsv"),report,java.nio.charset.StandardCharsets.UTF_8);ctx.complete();
+        var known = new HashSet<>(ModItems.ALL);
+        for (var item : Registries.ITEM) {
+            var id = Registries.ITEM.getId(item);
+            if (id.getNamespace().equals(TetanusMod.MOD_ID)) {
+                ctx.assertTrue(known.remove(item), "Missing from ModItems.ALL: " + id);
+            }
+        }
+        ctx.assertTrue(known.isEmpty(), "Unexpected items in ModItems.ALL: " + known);
+        ctx.assertTrue(legacy == 5 && eggs > 90, "Compatibility/Creative inventory changed unexpectedly");
+        ctx.complete();
     }
+
     @GameTest(templateName="tetanusmod:test/camp_empty",batchId="release_acquisition")
     public void everyCreativeVariantEggActuallySpawnsItsSpeciesAndMutation(TestContext ctx){
         var player=ctx.createMockCreativeServerPlayerInWorld();var pos=ctx.getAbsolutePos(new BlockPos(16,10,16));int total=0;

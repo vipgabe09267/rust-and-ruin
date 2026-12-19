@@ -10,9 +10,12 @@ hs_err_pid*
 .env
 .env.*
 *.jfr
-client-smoke-result.txt
 .fabric/
-!validation/boss-fixes-2026-11-14/**/*.log
-!validation/expansion-2026-11-14/**/*.log
-!validation/release-ready-2026-11-14/**/*.log
-!validation/version-0.1.1-beta/**/*.log
+
+# Local Minecraft runs and test output
+/validation/
+/logs/
+/crash-reports/
+/gametest-results*.xml
+/acquisition-items*.tsv
+client-smoke-result*.txt
