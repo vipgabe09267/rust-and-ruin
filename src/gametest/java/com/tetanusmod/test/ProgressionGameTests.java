@@ -138,13 +138,15 @@ public class ProgressionGameTests implements FabricGameTest {
         var player=ctx.createMockSurvivalPlayer();player.setPosition(ctx.getAbsolute(new Vec3d(3.5,3,1.5)));player.setYaw(0);player.setPitch(0);
         var target=ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3.5,5.5));target.setNoGravity(true);target.setAiDisabled(true);
         player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.RUSTY_HOOKLINE));
-        // Let the server register the spawned cow in its chunk entity lookup before raycasting.
-        ctx.runAtTick(2,()->{
-        ctx.assertTrue(ctx.getWorld().getOtherEntities(player,target.getBoundingBox()).contains(target),"Hookline target is not in the world entity lookup");
-        ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(),player,Hand.MAIN_HAND);
-        ctx.assertTrue(target.hasStatusEffect(TetanusMod.TETANUS),"Hookline did not infect: health="+target.getHealth()+" pos="+target.getPos()+" player="+player.getPos()+" damage="+player.getMainHandStack().getDamage());
-        ctx.assertTrue(target.getVelocity().z<0,"Hookline did not pull toward player");
-        ctx.assertTrue(player.getMainHandStack().getDamage()==1&&player.getItemCooldownManager().isCoolingDown(ModItems.RUSTY_HOOKLINE),"Hookline cost or cooldown missing");ctx.complete();
+        HooklineTarget.whenTracked(ctx, player, target, () -> {
+            ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(), player, Hand.MAIN_HAND);
+            ctx.assertTrue(target.hasStatusEffect(TetanusMod.TETANUS),
+                    "Hookline did not infect target at " + target.getPos() + ", health=" + target.getHealth());
+            ctx.assertTrue(target.getVelocity().z < 0, "Hookline did not pull toward the player");
+            ctx.assertTrue(player.getMainHandStack().getDamage() == 1
+                    && player.getItemCooldownManager().isCoolingDown(ModItems.RUSTY_HOOKLINE),
+                    "Hookline cost or cooldown missing");
+            ctx.complete();
         });
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
@@ -205,7 +207,11 @@ public class ProgressionGameTests implements FabricGameTest {
         var beacon=(TetanizedBeaconEntity)ctx.getWorld().getBlockEntity(ctx.getAbsolutePos(pos));
         var nbt=beacon.createNbt();nbt.putInt("Primary",net.minecraft.registry.Registries.STATUS_EFFECT.getRawId(StatusEffects.SPEED));nbt.putInt("Secondary",net.minecraft.registry.Registries.STATUS_EFFECT.getRawId(StatusEffects.SPEED));beacon.readNbt(nbt);
         var player=ctx.createMockCreativeServerPlayerInWorld();player.setPosition(ctx.getAbsolute(new Vec3d(3,6,3)));
-        ctx.runAtTick(120,()->{ctx.assertTrue(player.hasStatusEffect(StatusEffects.SPEED)&&player.getStatusEffect(StatusEffects.SPEED).getAmplifier()==2,"Placed beacon did not produce Speed III");player.discard();ctx.complete();});
+        ctx.runAtTick(120,()->{ctx.assertTrue(player.hasStatusEffect(StatusEffects.SPEED)&&player.getStatusEffect(StatusEffects.SPEED).getAmplifier()==2,"Placed beacon did not produce Speed III");
+            ctx.setBlockState(pos, Blocks.AIR);
+            player.discard();
+            ctx.complete();
+        });
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void enhancedWitherRitualConsumesNetherite(TestContext ctx) {

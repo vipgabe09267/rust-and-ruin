@@ -87,6 +87,7 @@ public class ComprehensiveAdvancementGameTests implements FabricGameTest {
         private WitherEntity witherFixture;
         private VillagerEntity medic;
         private ItemEntity droppedNail;
+        private static final BlockPos BEACON_SITE = new BlockPos(5, 8, 5);
         private BlockPos beaconPos;
         private NailEntity returningNail;
         private Item consuming;private int usageBefore;
@@ -107,7 +108,23 @@ public class ComprehensiveAdvancementGameTests implements FabricGameTest {
             player.getInventory().clear();
             player.setPosition(ctx.getAbsolute(new Vec3d(3.5, 3.2, 2.5)));
         }
+        // Native GameTest worlds persist between launches. Changes to batch order can leave
+        // a previous journey's pyramid just outside this arena, still within its 50-block range.
+        private void clearOldJourneyBeacons() {
+            var world = ctx.getWorld();
+            if (!(world.getServer() instanceof TestServer)) return;
+            var center = ctx.getAbsolutePos(BEACON_SITE);
+            for (var pos : BlockPos.iterate(center.add(-58, 0, -58), center.add(58, 0, 58))) {
+                if (world.isChunkLoaded(pos) && world.getBlockState(pos).isOf(ModBeacons.BLOCK)
+                        && world.getBlockState(pos.down()).isOf(ExpansionBlocks.RUSTED_IRON_BLOCK)
+                        && BeaconPower.level(world, pos) == 4) {
+                    world.setBlockState(pos.toImmutable(), Blocks.AIR.getDefaultState());
+                }
+            }
+        }
+
         void start() {
+            clearOldJourneyBeacons();
             for(String id:ACTIONS.keySet())if(!id.equals("root"))ctx.assertTrue(!isDone(id),"Journey did not start with fresh advancement progress: "+id);
             var active = new TreeSet<String>();
             for (var advancement : player.getServer().getAdvancementLoader().getAdvancements()) {
@@ -323,14 +340,17 @@ public class ComprehensiveAdvancementGameTests implements FabricGameTest {
             ctx.assertTrue(consuming.isFood()?remainder.isEmpty():remainder.isOf(Items.GLASS_BOTTLE)&&remainder.getCount()==1,"Consumed item has the wrong count or bottle remainder: "+Registries.ITEM.getId(consuming)+" -> "+remainder+", heldNbt="+remainder.getNbt()+", heldPotion="+Registries.POTION.getId(PotionUtil.getPotion(remainder))+", usedDelta="+(player.getStatHandler().getStat(net.minecraft.stat.Stats.USED.getOrCreateStat(consuming))-usageBefore)+", active="+player.isUsingItem()+", remaining="+player.getItemUseTimeLeft());
             int delta=player.getStatHandler().getStat(net.minecraft.stat.Stats.USED.getOrCreateStat(consuming))-usageBefore;
             ctx.assertTrue(delta==1,"Native item-use statistics do not show exactly one consumed dose: "+Registries.ITEM.getId(consuming)+" / "+delta);
-            if(expected!=null)ctx.assertTrue(player.hasStatusEffect(expected),"Consumed dose failed to apply "+Registries.STATUS_EFFECT.getId(expected));
+            if (expected != null) ctx.assertTrue(player.hasStatusEffect(expected),
+                    "Consumed dose failed to apply " + Registries.STATUS_EFFECT.getId(expected)
+                            + " with active effects " + player.getStatusEffects());
             var record=new LinkedHashMap<String,Object>();record.put("Item",Registries.ITEM.getId(consuming).toString());record.put("DoseCount",1);record.put("NativeUsageStatDelta",delta);record.put("Remainder",remainder.isEmpty()?"EMPTY":Registries.ITEM.getId(remainder.getItem()).toString());record.put("ExpectedEffect",expected==null?"CURE":Registries.STATUS_EFFECT.getId(expected).toString());consumptionEvidence.add(record);
             consuming=null;
         }
         private void eat(Item item) {player.getHungerManager().setFoodLevel(8);use(new ItemStack(item));}
         private void drink(Potion potion) {use(PotionUtil.setPotion(new ItemStack(Items.POTION),potion));}
         private void buildBeacon() {
-            beaconPos=ctx.getAbsolutePos(new BlockPos(5,8,5));
+            ctx.assertTrue(!isDone("beacon_full"), "A nearby beacon awarded progress before the player built one");
+            beaconPos=ctx.getAbsolutePos(BEACON_SITE);
             for(int layer=1;layer<=4;layer++)for(int x=-layer;x<=layer;x++)for(int z=-layer;z<=layer;z++)ctx.getWorld().setBlockState(beaconPos.add(x,-layer,z),ExpansionBlocks.RUSTED_IRON_BLOCK.getDefaultState());
             for(int y=beaconPos.getY();y<ctx.getWorld().getTopY();y++)ctx.getWorld().setBlockState(new BlockPos(beaconPos.getX(),y,beaconPos.getZ()),Blocks.AIR.getDefaultState());
             player.setPosition(Vec3d.ofCenter(beaconPos).add(0,1,-2));player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModBeacons.BLOCK));
@@ -375,6 +395,9 @@ public class ComprehensiveAdvancementGameTests implements FabricGameTest {
             if(finished)return;finished=true;
             if(pvpChanged)ctx.getWorld().getServer().setPvpEnabled(originalPvp);
             if(medic!=null)medic.setCustomer(null);
+            // A powered pyramid gives later journeys Haste and Tetanus resistance from 50 blocks away.
+            if (beaconPos != null && ctx.getWorld().getBlockState(beaconPos).isOf(ModBeacons.BLOCK))
+                ctx.getWorld().setBlockState(beaconPos, Blocks.AIR.getDefaultState());
             player.closeHandledScreen();player.getServer().getPlayerManager().remove(player);player.discard();
             fixtures.forEach(Entity::discard);
             if(returningNail!=null)returningNail.discard();

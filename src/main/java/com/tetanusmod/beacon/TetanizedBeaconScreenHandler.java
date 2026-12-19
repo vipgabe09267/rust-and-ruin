@@ -48,7 +48,10 @@ public final class TetanizedBeaconScreenHandler extends BeaconScreenHandler {
     }
     @Override public ScreenHandlerType<?> getType() { return ModBeacons.SCREEN; }
     @Override public boolean canUse(PlayerEntity player) {
-        return location.get((world,pos)->world.getBlockState(pos).isOf(ModBeacons.BLOCK)&&player.squaredDistanceTo(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)<=64,true);
+        return player == owner && player.isAlive() && location.get((world, pos) ->
+                player.getWorld() == world && world.getBlockState(pos).isOf(ModBeacons.BLOCK)
+                        && (beacon == null || world.getBlockEntity(pos) == beacon)
+                        && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64, true);
     }
     public boolean isLevelIV() { return beacon==null?syncedLevelIV==1:beacon.isLevelIV(); }
     public boolean hasStar() { return getSlot(STAR_SLOT).getStack().isOf(ModItems.TETANIZED_WITHER_STAR); }
@@ -58,30 +61,34 @@ public final class TetanizedBeaconScreenHandler extends BeaconScreenHandler {
         return true;
     }
     @Override public ItemStack quickMove(PlayerEntity player,int slot) {
-        if(slot<0||slot>=slots.size())return ItemStack.EMPTY;
+        if (player.isSpectator() || !canUse(player) || slot < 0 || slot >= slots.size()) return ItemStack.EMPTY;
         Slot source=getSlot(slot);
         if(!source.hasStack())return ItemStack.EMPTY;
         ItemStack stack=source.getStack(),original=stack.copy();
+        boolean makingPayment = false;
         if(slot==0||slot==STAR_SLOT) {
             if(!insertItem(stack,1,37,true))return ItemStack.EMPTY;
         }else if(stack.isOf(ModItems.TETANIZED_WITHER_STAR)&&!getSlot(STAR_SLOT).hasStack()) {
             if(!insertItem(stack,STAR_SLOT,STAR_SLOT+1,false))return ItemStack.EMPTY;
+            makingPayment = true;
         }else if(stack.isOf(Items.NETHERITE_INGOT)&&!getSlot(0).hasStack()) {
             if(!insertItem(stack,0,1,false))return ItemStack.EMPTY;
+            makingPayment = true;
         }else if(slot<28) {
             if(!insertItem(stack,28,37,false))return ItemStack.EMPTY;
         }else if(!insertItem(stack,1,28,false))return ItemStack.EMPTY;
         if(stack.isEmpty())source.setStack(ItemStack.EMPTY);else source.markDirty();
         if(stack.getCount()==original.getCount())return ItemStack.EMPTY;
         source.onTakeItem(player,stack);
-        return original;
+        // A native Shift-click retries while the source still matches the return value.
+        // Stop after filling the one-item payment slot so the rest stays in place.
+        return makingPayment && !stack.isEmpty() ? ItemStack.EMPTY : original;
     }
     @Override public void setEffects(Optional<StatusEffect> primary,Optional<StatusEffect> secondary) {
         boolean upgrade=requestedLevelIV;
         // An invalid packet must not leave a stale upgrade request for a later confirmation.
         requestedLevelIV=false;
         if(owner.isSpectator()||!canUse(owner))return;
-        if(beacon!=null&&!location.get((world,pos)->world.getBlockEntity(pos)==beacon,false))return;
         int level=location.get((world,pos)->BeaconPower.level(world,pos),getProperties());
         if(!getSlot(0).getStack().isOf(Items.NETHERITE_INGOT)
                 ||!BeaconPower.selectionAllowed(level,primary.orElse(null),secondary.orElse(null)))return;
@@ -93,6 +100,7 @@ public final class TetanizedBeaconScreenHandler extends BeaconScreenHandler {
         sendContentUpdates();
     }
     @Override public void onClosed(PlayerEntity player) {
+        if (player != owner) return;
         requestedLevelIV=false;
         super.onClosed(player);
         if(!player.getWorld().isClient)dropInventory(player,starInventory);

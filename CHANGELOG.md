@@ -1,11 +1,23 @@
-# Unreleased
+# 0.1.4-beta
 
-- Keep spare Protective Gloves in the offhand after saving and reloading. Older saves still move equipped gloves into the dedicated slot.
-- Preserve remaining vaccine and Field Splint durations when returning from the End alive.
-- Preserve other Slowness effects when a bear trap releases its captive.
-- Find nearby bridges and platforms for dragon rewards when the main paths have no solid landing.
-- Preview ingredients and the result in the forging table's empty slots.
-- Add keyboard paging and a visible reading position to the Field Guide.
+## Clinics and crafting
+
+- The Clinic Notice Board previews both objectives and the exact reward. Reopen it to check your remaining deliveries and which medic to visit. Use the mouse or navigate with Tab and the arrow keys, then press Enter.
+- The forging table previews ingredients and the finished crystal in empty slots. Forging and batch smithing now count the items you actually craft.
+- Closed or removed workstations can no longer consume ingredients or hand out stale results. Shift-clicking a stack into a beacon leaves spare payments in the original slot.
+
+## Equipment and survival
+
+- Equipped gloves survive death with `keepInventory` enabled. A spare pair in your offhand stays there after a reload. Older saves still move equipped gloves into the dedicated slot.
+- Returning from the End alive preserves the time left on vaccines and Field Splints. Escaping a bear trap preserves Slowness from other sources.
+- Long tooltips wrap on small screens. The action bar shows how much brush durability or honeycomb a stack needs and how much you have.
+- The Field Guide shows your reading position and supports Page Up, Page Down, Home, and End.
+
+## Boss fights
+
+- Spent crystals can no longer turn a replacement Ender Dragon into a Tetanized one.
+- Dragon rewards can land on nearby bridges and platforms when the usual ground is missing.
+- Wither minions only spawn where they can act. Only tracked minions count toward the limit of six.
 
 # 0.1.3-beta
 

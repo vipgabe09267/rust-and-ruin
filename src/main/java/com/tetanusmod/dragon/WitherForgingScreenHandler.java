@@ -1,5 +1,7 @@
 package com.tetanusmod.dragon;
 
+import com.tetanusmod.registry.ModAdvancements;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.entity.player.*;
 import net.minecraft.inventory.*;
 import net.minecraft.item.*;
@@ -18,11 +20,20 @@ public final class WitherForgingScreenHandler extends ScreenHandler {
         for(int i=0;i<3;i++){final int slot=i;addSlot(new Slot(input,i,18+i*38,37){@Override public boolean canInsert(ItemStack stack){return allowed(slot,stack);}});}
         addSlot(new Slot(output,0,144,37){
             @Override public boolean canInsert(ItemStack stack){return false;}
-            @Override public boolean canTakeItems(PlayerEntity player){return player==WitherForgingScreenHandler.this.player&&!player.isSpectator()&&canUse(player)&&valid()&&hasStack();}
-            @Override public void onTakeItem(PlayerEntity player,ItemStack stack){if(player==WitherForgingScreenHandler.this.player&&!player.isSpectator()&&canUse(player)&&!player.getWorld().isClient&&valid()){
-                for(int i=0;i<3;i++)input.removeStack(i,1);onContentChanged(input);
-                if(player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer)com.tetanusmod.registry.ModAdvancements.award(serverPlayer,"forge_crystal","forge_crystal");
-            }super.onTakeItem(player,stack);}
+            @Override public boolean canTakeItems(PlayerEntity player) {
+                return canUse(player) && valid() && hasStack();
+            }
+
+            @Override public void onTakeItem(PlayerEntity player, ItemStack stack) {
+                if (!player.getWorld().isClient && canUse(player) && valid()) {
+                    for (int i = 0; i < 3; i++) input.removeStack(i, 1);
+                    onContentChanged(input);
+                    stack.onCraft(player.getWorld(), player, 1);
+                    if (player instanceof ServerPlayerEntity serverPlayer)
+                        ModAdvancements.award(serverPlayer, "forge_crystal", "forge_crystal");
+                }
+                super.onTakeItem(player, stack);
+            }
         });
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new Slot(inventory,col+row*9+9,8+col*18,84+row*18));
         for(int col=0;col<9;col++)addSlot(new Slot(inventory,col,8+col*18,142));
@@ -32,7 +43,11 @@ public final class WitherForgingScreenHandler extends ScreenHandler {
     }
     private boolean valid(){return player.getWorld().getRecipeManager().getFirstMatch(DragonContent.RECIPE_TYPE,input,player.getWorld()).isPresent();}
     @Override public void onContentChanged(Inventory inventory){if(player==null||player.getWorld().isClient)return;output.setStack(0,valid()?new ItemStack(DragonContent.CRYSTAL):ItemStack.EMPTY);sendContentUpdates();}
-    @Override public boolean canUse(PlayerEntity player){return player==this.player&&!player.isSpectator()&&canUse(context,player,DragonContent.FORGE);}
+    @Override public boolean canUse(PlayerEntity player) {
+        return player == this.player && player.isAlive() && !player.isSpectator()
+                && context.get((world, pos) -> player.getWorld() == world, true)
+                && canUse(context, player, DragonContent.FORGE);
+    }
     @Override public void onClosed(PlayerEntity player){if(player!=this.player)return;super.onClosed(player);if(!player.getWorld().isClient){dropInventory(player,input);output.clear();}}
     @Override public ItemStack quickMove(PlayerEntity player,int index){
         if(!canUse(player)||index<0||index>=slots.size())return ItemStack.EMPTY;var source=getSlot(index);if(!source.hasStack())return ItemStack.EMPTY;

@@ -10,6 +10,8 @@ import com.tetanusmod.item.FieldSplintItem;
 import com.tetanusmod.medical.ClinicNoticeBoardScreenHandler;
 import com.tetanusmod.medical.MedicalWorkstations;
 import com.tetanusmod.registry.ModItems;
+import com.tetanusmod.network.ModPacketDecoder;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
@@ -34,6 +36,60 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 public final class UtilityGameTests implements FabricGameTest {
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void noticeBoardAcceptsEveryValidStepAndCount(TestContext ctx) {
+        for (int choice = 0; choice < ClinicNoticeBoardScreenHandler.CASES.size(); choice++) {
+            var file = ClinicNoticeBoardScreenHandler.CASES.get(choice);
+            for (int step = 0; step < file.steps().size(); step++) {
+                for (int count = 1; count <= file.steps().get(step).amount(); count++) {
+                    var status = readBoard(100, choice, step, count);
+                    ctx.assertTrue(status.syncId() == 100 && status.selection() == choice
+                                    && status.step() == step && status.remaining() == count,
+                            "Invalid objective for " + file);
+                }
+                invalidBoard(ctx, 1, choice, step, 0);
+                invalidBoard(ctx, 1, choice, step, file.steps().get(step).amount() + 1);
+            }
+            if (file.steps().get(1).work() != null) {
+                ctx.assertTrue(readBoard(1, choice, 2, 0).remaining() == 0, "Could not report completed work");
+            } else {
+                invalidBoard(ctx, 1, choice, 2, 0);
+            }
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void noticeBoardRejectsInvalidSelectionAndIncompleteUpdates(TestContext ctx) {
+        invalidBoard(ctx, 1, 0, 0);
+        invalidBoard(ctx, 1, 0, 0, 1, 0);
+        invalidBoard(ctx, 0, 0, 0, 1);
+        invalidBoard(ctx, 101, 0, 0, 1);
+        invalidBoard(ctx, 1, 6, 0, 1);
+        invalidBoard(ctx, 1, 0, 255, 1);
+        invalidBoard(ctx, 1, 0, 2, 1);
+        ctx.complete();
+    }
+
+    private static ModPacketDecoder.BoardProgress readBoard(int... values) {
+        var packet = PacketByteBufs.create();
+        try {
+            for (int value : values) packet.writeByte(value);
+            return ModPacketDecoder.boardProgress(packet);
+        } finally {
+            packet.release();
+        }
+    }
+
+    private static void invalidBoard(TestContext ctx, int... values) {
+        try {
+            readBoard(values);
+            ctx.assertTrue(false, "Invalid case update accepted " + java.util.Arrays.toString(values));
+        } catch (IllegalArgumentException expected) {
+            // Incomplete or impossible progress cannot replace a displayed objective.
+        }
+    }
+
     @GameTest(templateName = EMPTY_STRUCTURE)
     public void noticeBoardOpensNativelyAndCannotReplaceAnActiveCase(TestContext ctx) {
         var world = ctx.getWorld();

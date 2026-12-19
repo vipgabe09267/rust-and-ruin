@@ -26,7 +26,7 @@ public final class PrescriptionWriterScreenHandler extends ScreenHandler {
         addSlot(new Slot(input,1,71,38){@Override public boolean canInsert(ItemStack stack){return stack.isOf(Items.INK_SAC);}});
         addSlot(new Slot(output,0,131,38){
             @Override public boolean canInsert(ItemStack stack){return false;}
-            @Override public boolean canTakeItems(PlayerEntity player){return player==owner&&matched()!=null&&!getStack().isEmpty();}
+            @Override public boolean canTakeItems(PlayerEntity player){return canUse(player) && matched() != null && hasStack();}
             @Override public void onTakeItem(PlayerEntity player,ItemStack stack){consume(player,stack);super.onTakeItem(player,stack);}
         });
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new Slot(inventory,col+row*9+9,8+col*18,88+row*18));
@@ -38,12 +38,16 @@ public final class PrescriptionWriterScreenHandler extends ScreenHandler {
         var recipe=matched();output.setStack(0,recipe==null?ItemStack.EMPTY:recipe.craft(input,owner.getWorld().getRegistryManager()));sendContentUpdates();
     }
     private void consume(PlayerEntity player,ItemStack crafted){
-        if(player!=owner||player.getWorld().isClient||matched()==null)return;
+        if (player.getWorld().isClient || !canUse(player) || matched() == null) return;
         input.removeStack(0,1);input.removeStack(1,1);onContentChanged(input);
         crafted.onCraft(player.getWorld(),player,1);
         context.run((world,pos)->{if(world.getTime()!=lastSoundTick){world.playSound(null,pos,SoundEvents.ITEM_BOOK_PAGE_TURN,SoundCategory.BLOCKS,0.65F,1.1F);lastSoundTick=world.getTime();}});
     }
-    @Override public boolean canUse(PlayerEntity player){return player==owner&&!player.isSpectator()&&canUse(context,player,MedicalWorkstations.WRITER);}
+    @Override public boolean canUse(PlayerEntity player) {
+        return player == owner && player.isAlive() && !player.isSpectator()
+                && context.get((world, pos) -> player.getWorld() == world, true)
+                && canUse(context, player, MedicalWorkstations.WRITER);
+    }
     @Override public void onClosed(PlayerEntity player){if(player!=owner)return;super.onClosed(player);context.run((world,pos)->dropInventory(player,input));output.clear();}
     @Override public ItemStack quickMove(PlayerEntity player,int index){
         if(!canUse(player)||index<0||index>=slots.size())return ItemStack.EMPTY;

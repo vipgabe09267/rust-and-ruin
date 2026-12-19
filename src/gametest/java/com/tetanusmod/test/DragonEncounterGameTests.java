@@ -41,6 +41,26 @@ public class DragonEncounterGameTests implements FabricGameTest {
     public void onlyFourDistinctSpecialCrystalsQualify(TestContext ctx){var all=crystals(ctx.getWorld(),true);ctx.assertTrue(DragonEncounter.specialCrystals(all),"Four special crystals rejected");ctx.assertTrue(!DragonEncounter.specialCrystals(crystals(ctx.getWorld(),false)),"Mixed crystals incorrectly select special dragon");ctx.assertTrue(!DragonEncounter.specialCrystals(List.of(all.get(0),all.get(0),all.get(0),all.get(0)))&&!DragonEncounter.specialCrystals(all.subList(0,3))&&!DragonEncounter.specialCrystals(null),"Incomplete or duplicated ritual accepted");ctx.complete();}
     @GameTest(templateName=SPACE,batchId="dragon_revision")
     public void nativeCreationHookMakes1100HpOnlyForCompleteSpecialRitual(TestContext ctx)throws Exception{var world=ctx.getWorld();var origin=ctx.getAbsolutePos(new BlockPos(5,0,5));var special=nativeCreate(world,origin,crystals(world,true));var normal=nativeCreate(world,origin.add(20,0,0),crystals(world,false));try{ctx.assertTrue(MobVariants.permanent(special)&&special.getMaxHealth()==1100&&special.getHealth()==1100,"Native ritual dragon lacks1100HP");ctx.assertTrue(!MobVariants.permanent(normal)&&normal.getMaxHealth()==200,"Mixed ritual changed ordinary dragon");ctx.assertTrue(!special.hasStatusEffect(TetanusMod.TETANUS),"Special dragon damages itself with generic permanent infection");}finally{special.discard();normal.discard();}ctx.complete();}
+    @GameTest(templateName=SPACE, batchId="dragon_revision")
+    public void recoveringAMissingDragonIgnoresSpentRitualCrystals(TestContext ctx) throws Exception {
+        var world = ctx.getWorld();
+        var origin = ctx.getAbsolutePos(new BlockPos(5, 0, 5));
+        for (int spent : new int[]{1, 4}) {
+            var offerings = crystals(world, true);
+            for (int i = 0; i < spent; i++) offerings.get(i).discard();
+            var replacement = nativeCreate(world, origin, offerings);
+            try {
+                ctx.assertTrue(!MobVariants.permanent(replacement) && replacement.getMaxHealth() == 200,
+                        "Dragon recovery reused a ritual after crystal removal, spent count = " + spent);
+                ctx.assertFalse(DragonEncounter.specialCrystals(offerings), "Spent offerings qualified for pillar conversion");
+            } finally {
+                replacement.discard();
+                offerings.forEach(Entity::discard);
+            }
+        }
+        ctx.complete();
+    }
+
     @GameTest(templateName=SPACE,batchId="dragon_revision")
     public void nativeEndSummonAwardsNearbyPlayersButNotSpectatorsOrDistantPlayers(TestContext ctx)throws Exception{
         var end=ctx.getWorld().getServer().getWorld(World.END);ctx.assertTrue(end!=null,"Real End dimension unavailable");var people=new ArrayList<ServerPlayerEntity>();EnderDragonEntity boss=null;

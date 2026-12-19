@@ -18,8 +18,9 @@ public abstract class BatchSmithingMixin extends ForgingScreenHandler {
         var original=slots.get(3).getStack().copy();if(original.isEmpty())return ItemStack.EMPTY;
         var remaining=original.copy();if(!insertItem(remaining,4,slots.size(),true))return ItemStack.EMPTY;
         int moved=original.getCount()-remaining.getCount();if(moved<=0)return ItemStack.EMPTY;
-        input.removeStack(1,moved);input.removeStack(2,1);input.markDirty();updateResult();
-        if(player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer)com.tetanusmod.registry.ModAdvancements.award(serverPlayer,"rust_arrows","smith_arrows");
+        // Run the same recipe, statistic and sound callbacks as a normal pickup.
+        // A partial transfer must only consume and credit the arrows that fit.
+        getSlot(3).onTakeItem(player, original.copyWithCount(moved));
         return original;
     }
     @Inject(method="onTakeOutput",at=@At("HEAD"))

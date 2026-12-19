@@ -58,7 +58,13 @@ public final class DragonEncounter {
         }
     }
     public static Data data(EnderDragonEntity dragon){return ((DragonEncounterState)dragon).rustruin$dragonEncounter();}
-    public static boolean specialCrystals(List<EndCrystalEntity> crystals){return crystals!=null&&crystals.size()==4&&crystals.stream().allMatch(c->c instanceof TetanizedEndCrystalEntity)&&crystals.stream().map(Entity::getUuid).distinct().count()==4;}
+    public static boolean specialCrystals(List<EndCrystalEntity> crystals) {
+        // Vanilla creates the dragon before consuming the offerings. Its recovery path can
+        // still hold the same list after a finished or interrupted ritual.
+        return crystals != null && crystals.size() == 4
+                && crystals.stream().allMatch(c -> c instanceof TetanizedEndCrystalEntity && c.isAlive())
+                && crystals.stream().map(Entity::getUuid).distinct().count() == 4;
+    }
     public static void summoned(EnderDragonEntity dragon,List<EndCrystalEntity> crystals){
         if(!(dragon.getWorld() instanceof ServerWorld world)||!specialCrystals(crystals))return;
         Infection.silently(()->MobVariants.makePermanent(dragon));dragon.setCustomName(Text.translatable("entity.tetanusmod.tetanized_ender_dragon"));

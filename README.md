@@ -4,7 +4,7 @@
 
 Throw nails, set rusty traps, and fight infected creatures. Rust & Ruin adds weathering weapons, three diseases, village medics, and Tetanized Wither and Ender Dragon fights with their own rewards.
 
-**Minecraft 1.20.1 Fabric · version 0.1.3-beta**
+**Minecraft 1.20.1 Fabric · version 0.1.4-beta**
 
 [Download on Modrinth](https://modrinth.com/mod/rust-ruin) · [Changelog](CHANGELOG.md) · [Recipes](docs/RECIPES.md) · [Advancements](docs/ADVANCEMENTS.md) · [Validation](VALIDATION.md)
 
@@ -12,7 +12,7 @@ Throw nails, set rusty traps, and fight infected creatures. Rust & Ruin adds wea
 
 ## Install
 
-Put `rust-and-ruin-0.1.3-beta.jar` in `mods` on **both client and server**, replacing older copies. Requires **Java 17, Fabric Loader 0.16.14+, and Fabric API for 1.20.1**.
+Put `rust-and-ruin-0.1.4-beta.jar` in `mods` on **both client and server**, replacing older copies. Requires **Java 17, Fabric Loader 0.16.14+, and Fabric API for 1.20.1**.
 
 JEI and REI are optional alternatives. Both display crafting, cooking, disease brewing, nine rusting conversions, batch arrow smithing, prescription writing, and crystal forging. Install your chosen viewer with its own dependencies; Rust & Ruin itself only requires Fabric API.
 
@@ -20,7 +20,7 @@ JEI and REI are optional alternatives. Both display crafting, cooking, disease b
 
 Nails deal one heart per throw; rebar deals half a heart on a fully charged unarmored hit. Metal pipes, sharpened rebar, hooklines, and a new **Iron Spear** offer other options. The spear has seven base damage, a slower attack than an iron sword, and a right-click thrust reaching 4.5 blocks. Solid walls block the thrust.
 
-Dropped supported metal rusts after **five consecutive seconds touching water** or **fifteen seconds in exposed rain**. Conversion preserves item names, damage, enchantments, and stack counts. Each wire-brushed item has a 65% chance to return one Rust, rolled separately for every item in a stack. Place collected Rust on floors or walls, or use it in recipes. Existing rusty iron tools retain their IDs and behavior, but are retired from new rusting and the Creative tab in favor of the spear.
+Dropped supported metal rusts after **five consecutive seconds touching water** or **fifteen seconds in exposed rain**. Conversion preserves item names, damage, enchantments, and stack counts. Hold a Wire Brush in one hand and a rusty stack in the other. The brush needs one point of remaining durability per item to start. Each item has a separate 65% chance to return one Rust. Place collected Rust on floors or walls, or use it in recipes. Existing rusty iron tools retain their IDs and behavior, but are retired from new rusting and the Creative tab in favor of the spear.
 
 Caltrops and barbed wire damage creatures that step through them. **Bear Traps** close after one activation, holding the victim in place. Use a **Trap Reset Tool** to release it and get three seconds to move clear. Resetting the trap preserves Slowness the victim already had. Rusty traps spread Tetanus. Traps play infection sounds at their position.
 
@@ -124,7 +124,7 @@ With JDK 17:
 .\tools\Audit-Release.ps1
 ```
 
-Use `--offline` if dependencies are already cached. The distributable is `build/libs/rust-and-ruin-0.1.3-beta.jar`. See [validation](VALIDATION.md) for the repository's test procedures.
+Use `--offline` if dependencies are already cached. The distributable is `build/libs/rust-and-ruin-0.1.4-beta.jar`. See [validation](VALIDATION.md) for the repository's test procedures.
 
 Wild tetanized and rabid variants use their species' normal despawn and mob-cap rules. Previously affected saves are repaired on load while recognizable player-kept creatures retain persistence. See the [October 19 source and despawn audit](docs/DESPAWN_AUDIT.md).
 
@@ -134,7 +134,11 @@ A single-use **Veterinary Kit** cures a permanently tetanized or rabid animal, r
 
 Use **honeycomb** with clean, rustable equipment in your other hand to wax it. Coating costs one honeycomb per item and protects dropped equipment for ten minutes of water/rain exposure by default. Each point of equipment durability use also consumes one second of coating. The coating survives saving and item splitting. It does not clean already rusty items or protect traps after placement. JEI and REI have dedicated coating displays.
 
-Use a **Clinic Notice Board** in new clinics and cave camps to preview and choose a two-stage case. You can craft a board or sneak and right-click a medic for the rotating case. Complete both objectives with the appropriate medic to earn supplies, emeralds, a reputation discount, and **Special Delivery**. Progress survives reloads and respawns. Use `/mediccase` to see your objective or `/mediccase abandon` to drop the case.
+Choose a two-stage case at a **Clinic Notice Board** in a clinic or cave camp, or craft your own board. Sneak and right-click a medic to accept their rotating case instead.
+
+Hover over a case or focus it with Tab and the arrow keys to preview both steps and the reward. Click or press Enter to accept. Reopen the board to see how many items you still need and which medic to visit.
+
+For deliveries, hold the requested item in your main hand and right-click the medic while sneaking. Visit a Village Medic for clinic cases or a Field Medic for camp cases. Partial deliveries count. If the last objective is fieldwork, return to the same kind of medic to collect your reward. You earn supplies, emeralds, a reputation discount, and **Special Delivery**. Progress survives reloads and respawns. Use `/mediccase` to check your objective or `/mediccase abandon` to drop the case.
 
 A **Field Splint** reduces spasms for 90 seconds during Tetanus. Antitoxin treats the underlying infection.
 

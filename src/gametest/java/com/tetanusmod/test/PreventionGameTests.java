@@ -149,7 +149,15 @@ public class PreventionGameTests implements FabricGameTest {
         for(int x=2;x<=4;x++)for(int y=3;y<=5;y++)for(int z=1;z<=6;z++)ctx.setBlockState(x,y,z,net.minecraft.block.Blocks.AIR);
         var player=ctx.createMockSurvivalPlayer();player.setPosition(ctx.getAbsolute(new Vec3d(3.5,3,1.5)));player.setYaw(0);player.setPitch(0);player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.RUSTY_HOOKLINE));
         var cow=ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3.5,5.5));cow.setAiDisabled(true);cow.setNoGravity(true);
-        ctx.runAtTick(2,()->{ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(),player,Hand.MAIN_HAND);float health=cow.getHealth();cow.timeUntilRegen=0;ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(),player,Hand.MAIN_HAND);ctx.assertTrue(cow.getHealth()==health&&player.getMainHandStack().getDamage()==1,"Repeated use bypassed hookline cooldown");ctx.complete();});
+        HooklineTarget.whenTracked(ctx, player, cow, () -> {
+            var first = ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(), player, Hand.MAIN_HAND);
+            ctx.assertTrue(first.getResult().isAccepted() && cow.getHealth() == 9, "Initial Hookline cast missed");
+            cow.timeUntilRegen = 0;
+            var repeat = ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(), player, Hand.MAIN_HAND);
+            ctx.assertTrue(!repeat.getResult().isAccepted() && cow.getHealth() == 9
+                    && player.getMainHandStack().getDamage() == 1, "Repeated use bypassed Hookline cooldown");
+            ctx.complete();
+        });
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void vaccineCanBeDrunkDuringLockjawThroughNormalUseTicks(TestContext ctx) {
@@ -175,6 +183,12 @@ public class PreventionGameTests implements FabricGameTest {
         var player=ctx.createMockSurvivalPlayer();player.setPosition(ctx.getAbsolute(new Vec3d(3.5,3,1.5)));player.setYaw(0);player.setPitch(0);player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.RUSTY_HOOKLINE));
         var cow=ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3.5,5.5));cow.setAiDisabled(true);cow.setNoGravity(true);
         ctx.setBlockState(3,4,3,net.minecraft.block.Blocks.STONE);
-        ctx.runAtTick(2,()->{ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(),player,Hand.MAIN_HAND);ctx.assertTrue(cow.getHealth()==10&&player.getMainHandStack().getDamage()==0&&!cow.hasStatusEffect(TetanusMod.TETANUS),"Hookline attacked through a wall");ctx.complete();});
+        HooklineTarget.whenTracked(ctx, player, cow, () -> {
+            var result = ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(), player, Hand.MAIN_HAND);
+            ctx.assertTrue(!result.getResult().isAccepted() && cow.getHealth() == 10
+                    && player.getMainHandStack().getDamage() == 0 && !cow.hasStatusEffect(TetanusMod.TETANUS),
+                    "Hookline attacked through a wall");
+            ctx.complete();
+        });
     }
 }

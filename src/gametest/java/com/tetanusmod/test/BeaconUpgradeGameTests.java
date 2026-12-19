@@ -22,9 +22,16 @@ import java.util.*;
 public final class BeaconUpgradeGameTests implements FabricGameTest {
     private static final String SPACE="tetanusmod:test/camp_empty";
     private record Fixture(PlayerEntity player,BlockPos pos,TetanizedBeaconEntity beacon,TetanizedBeaconScreenHandler menu) { }
+    private static final BlockPos BEACON_POS = new BlockPos(7, 6, 7);
+
+    private static void finishBeacon(TestContext ctx) {
+        ctx.setBlockState(BEACON_POS, Blocks.AIR);
+        ctx.complete();
+    }
+
     private Fixture fixture(TestContext ctx) { return fixture(ctx,ctx.createMockSurvivalPlayer()); }
     private Fixture fixture(TestContext ctx,PlayerEntity player) {
-        var relative=new BlockPos(7,6,7);var pos=ctx.getAbsolutePos(relative);
+        var relative=BEACON_POS;var pos=ctx.getAbsolutePos(relative);
         for(int layer=1;layer<=4;layer++)for(int x=-layer;x<=layer;x++)for(int z=-layer;z<=layer;z++)ctx.setBlockState(relative.add(x,-layer,z),ExpansionBlocks.RUSTED_IRON_BLOCK);
         ctx.setBlockState(relative,ModBeacons.BLOCK);
         var beacon=(TetanizedBeaconEntity)ctx.getWorld().getBlockEntity(pos);
@@ -47,7 +54,7 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         ctx.assertTrue(f.menu.getSlot(0).getStack().isEmpty()&&f.menu.getSlot(TetanizedBeaconScreenHandler.STAR_SLOT).getStack().isEmpty(),"Level IV did not consume exactly one of both payments");
         f.menu.getSlot(0).setStack(new ItemStack(Items.NETHERITE_INGOT));chooseIV(f);
         ctx.assertTrue(f.menu.getSlot(0).getStack().isOf(Items.NETHERITE_INGOT)&&f.beacon.isLevelIV(),"Reconfirming IV without another star spent payment or revoked existing power");
-        pay(f);chooseIV(f);ctx.assertTrue(f.menu.getSlot(0).getStack().isEmpty()&&f.menu.getSlot(TetanizedBeaconScreenHandler.STAR_SLOT).getStack().isEmpty(),"Second IV confirmation reused a previously paid star");ctx.complete();
+        pay(f);chooseIV(f);ctx.assertTrue(f.menu.getSlot(0).getStack().isEmpty()&&f.menu.getSlot(TetanizedBeaconScreenHandler.STAR_SLOT).getStack().isEmpty(),"Second IV confirmation reused a previously paid star");finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void invalidIVAndReplayedRequestCannotSpendPaymentsOrGrantIV(TestContext ctx) {
@@ -61,13 +68,13 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         f.menu.getSlot(0).setStack(new ItemStack(Items.NETHERITE_INGOT));
         ctx.assertFalse(f.menu.onButtonClick(f.player,Integer.MAX_VALUE),"Unlisted menu button accepted");
         f.menu.setEffects(Optional.of(StatusEffects.POISON),Optional.of(StatusEffects.POISON));
-        ctx.assertTrue(f.menu.getSlot(0).hasStack()&&f.menu.hasStar()&&!f.beacon.isLevelIV(),"Invalid effect bypassed validation");ctx.complete();
+        ctx.assertTrue(f.menu.getSlot(0).hasStack()&&f.menu.hasStar()&&!f.beacon.isLevelIV(),"Invalid effect bypassed validation");finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void missingPyramidIsRecheckedBeforeChargingEvenWithCachedLevelFour(TestContext ctx) {
         var f=fixture(ctx);pay(f);f.menu.setProperty(0,4);
         ctx.getWorld().setBlockState(f.pos.add(4,-4,4),Blocks.AIR.getDefaultState());chooseIV(f);
-        ctx.assertTrue(!f.beacon.isLevelIV()&&f.menu.getSlot(0).hasStack()&&f.menu.hasStar(),"A stale four-layer property charged for IV after the base broke");ctx.complete();
+        ctx.assertTrue(!f.beacon.isLevelIV()&&f.menu.getSlot(0).hasStack()&&f.menu.hasStar(),"A stale four-layer property charged for IV after the base broke");finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void outOfRangeAndReplacedBeaconMenusCannotChargeAnUpgrade(TestContext ctx) {
@@ -80,7 +87,7 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         ctx.getWorld().setBlockState(f.pos,Blocks.AIR.getDefaultState());ctx.getWorld().setBlockState(f.pos,ModBeacons.BLOCK.getDefaultState());
         f.menu.setEffects(Optional.of(StatusEffects.HASTE),Optional.of(StatusEffects.HASTE));
         var replacement=(TetanizedBeaconEntity)ctx.getWorld().getBlockEntity(f.pos);
-        ctx.assertTrue(!replacement.isLevelIV()&&!f.beacon.isLevelIV()&&f.menu.getSlot(0).hasStack()&&f.menu.hasStar(),"Old menu charged or powered a replacement beacon");ctx.complete();
+        ctx.assertTrue(!replacement.isLevelIV()&&!f.beacon.isLevelIV()&&f.menu.getSlot(0).hasStack()&&f.menu.hasStar(),"Old menu charged or powered a replacement beacon");finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void paidIVSurvivesNativeNbtButNormalSelectionClearsIt(TestContext ctx) {
@@ -91,7 +98,7 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         f.menu.getSlot(0).setStack(new ItemStack(Items.NETHERITE_INGOT));
         f.menu.setEffects(Optional.of(StatusEffects.SPEED),Optional.of(StatusEffects.REGENERATION));
         ctx.assertTrue(!f.beacon.isLevelIV()&&f.menu.getPrimaryEffect()==StatusEffects.SPEED&&f.menu.getSecondaryEffect()==StatusEffects.REGENERATION,"A later standard selection retained a free IV flag");
-        var old=f.beacon.createNbt();old.remove("RustRuinLevelIV");f.beacon.readNbt(old);ctx.assertFalse(f.beacon.isLevelIV(),"Legacy beacon without a paid flag gained IV");ctx.complete();
+        var old=f.beacon.createNbt();old.remove("RustRuinLevelIV");f.beacon.readNbt(old);ctx.assertFalse(f.beacon.isLevelIV(),"Legacy beacon without a paid flag gained IV");finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void levelIVNeedsFourLayersToApplyAndKeepsPassiveResistance(TestContext ctx) {
@@ -101,7 +108,7 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         ctx.assertTrue(player.getStatusEffect(StatusEffects.HASTE)!=null&&player.getStatusEffect(StatusEffects.HASTE).getAmplifier()==3,"Paid beacon did not grant Haste IV");
         ctx.assertTrue(player.hasStatusEffect(TetanusMod.VACCINATED),"IV selection removed passive Tetanus Resistance");
         player.removeStatusEffect(StatusEffects.HASTE);BeaconPower.apply(ctx.getWorld(),f.pos,3,StatusEffects.HASTE,StatusEffects.HASTE);
-        ctx.assertTrue(player.getStatusEffect(StatusEffects.HASTE).getAmplifier()==1,"Incomplete pyramid retained level-IV strength");player.discard();ctx.complete();
+        ctx.assertTrue(player.getStatusEffect(StatusEffects.HASTE).getAmplifier()==1,"Incomplete pyramid retained level-IV strength");player.discard();finishBeacon(ctx);
     }
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void starSlotShiftClicksExactlyOneAndReturnsUnusedCurrency(TestContext ctx) {
@@ -127,7 +134,7 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
             int droppedAfter=ctx.getWorld().getEntitiesByClass(ItemEntity.class,area,e->e.getStack().isOf(ModItems.TETANIZED_WITHER_STAR)).stream().mapToInt(e->e.getStack().getCount()).sum();
             ctx.assertTrue(remaining==0&&after==before+1&&droppedAfter==droppedBefore,"Native close did not return exactly one unused star: inventory="+before+"->"+after+", slot="+remaining+", drops="+droppedBefore+"->"+droppedAfter+", disconnected="+player.isDisconnected());
         } finally { player.discard(); }
-        ctx.complete();
+        finishBeacon(ctx);
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void blackEndermanSkinGetsVisibleRustWithoutLosingTransparencyOrPurpleDetail(TestContext ctx) {

@@ -15,6 +15,9 @@ import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.item.*;
 import net.minecraft.nbt.*;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerEntityManager;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.entity.EntityTrackingStatus;
 import net.minecraft.test.*;
 import net.minecraft.util.math.*;
 import net.minecraft.world.GameMode;
@@ -89,6 +92,63 @@ public final class WitherRevisionGameTests implements FabricGameTest {
             ctx.assertFalse(target.hasStatusEffect(TetanusMod.TETANUS),"Ordinary Wither unexpectedly transmits Tetanus");
         }finally{TetanusMod.CONFIG.vaccineProtectionChance=original;target.discard();}ctx.complete();
     }
+    @GameTest(templateName = EMPTY_STRUCTURE, batchId = "wither_revision_inactive_floor")
+    public void summonsAvoidLoadedTerrainWithoutEntityTicks(TestContext ctx) {
+        var world = ctx.getWorld();
+        // Loading terrain alone does not make the server track mobs in the chunk.
+        var floor = new BlockPos(8200, 100, 8200);
+        var original = world.getBlockState(floor);
+        var minion = WitherMinions.TYPE.create(world);
+        try {
+            world.setBlockState(floor, Blocks.STONE.getDefaultState());
+            ctx.assertTrue(world.isChunkLoaded(floor) && !world.shouldTick(floor),
+                    "Expected loaded terrain outside the entity simulation area");
+            ctx.assertFalse(WitherBossEncounter.safePosition(world, minion, floor.up()),
+                    "Wave accepted a floor where the server cannot tick its minions");
+        } finally {
+            minion.discard();
+            world.setBlockState(floor, original);
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE, batchId = "wither_revision_inactive_wave")
+    public void aWaveDoesNotSpendItsCapOnUntrackedMinions(TestContext ctx) throws ReflectiveOperationException {
+        var world = ctx.getWorld();
+        var field = ServerWorld.class.getDeclaredField("entityManager");
+        field.setAccessible(true);
+        var manager = (ServerEntityManager<?>) field.get(world);
+        var player = player(ctx);
+        var boss = boss(ctx);
+        var state = (WitherBossState) boss;
+        var corner = new BlockPos(8192, 100, 8192);
+        var floor = new HashMap<BlockPos, net.minecraft.block.BlockState>();
+        for (var pos : BlockPos.iterate(corner, corner.add(15, 0, 15)))
+            floor.put(pos.toImmutable(), world.getBlockState(pos));
+        var chunk = new ChunkPos(corner);
+        var previous = EntityTrackingStatus.fromLevelType(world.getChunk(chunk.x, chunk.z).getLevelType());
+        try {
+            for (var pos : floor.keySet()) world.setBlockState(pos, Blocks.STONE.getDefaultState());
+            // Reproduce the transition when terrain is present but entity tracking has stopped.
+            manager.updateTrackingStatus(chunk, EntityTrackingStatus.HIDDEN);
+            player.setPosition(Vec3d.ofBottomCenter(corner.add(8, 1, 8)));
+            ctx.assertTrue(world.isChunkLoaded(corner) && !world.shouldTick(corner),
+                    "Expected terrain without entity ticks before the next player ticket update");
+            int spawned = WitherBossEncounter.spawnWave(boss, player);
+            var leases = state.rustruin$minionLeases();
+            long visible = leases.keySet().stream().map(world::getEntity).filter(Objects::nonNull).count();
+            ctx.assertTrue(spawned == 0 && leases.isEmpty(),
+                    "Inactive chunk counted " + spawned + " minions, " + visible + " visible to the server");
+        } finally {
+            manager.updateTrackingStatus(chunk, previous);
+            WitherBossEncounter.bossDied(boss);
+            boss.discard();
+            cleanup(player);
+            floor.forEach(world::setBlockState);
+        }
+        ctx.complete();
+    }
+
     @GameTest(templateName=EMPTY_STRUCTURE,batchId="wither_revision_minion_waves")
     public void wavesHaveTwoSmallIronSwordMinionsAndRespectLiveCapAndBossDeath(TestContext ctx){
         floor(ctx);var player=player(ctx);var boss=boss(ctx);var state=(WitherBossState)boss;
@@ -96,6 +156,7 @@ public final class WitherRevisionGameTests implements FabricGameTest {
             for(int wave=0;wave<3;wave++)ctx.assertTrue(WitherBossEncounter.spawnWave(boss,player)==2,"Safe arena did not receive exactly two minions");
             ctx.assertTrue(state.rustruin$minionLeases().size()==6&&WitherBossEncounter.spawnWave(boss,player)==0,"Boss exceeded its bounded live guard");
             var summons=state.rustruin$minionLeases().keySet().stream().map(ctx.getWorld()::getEntity).map(e->(WitherMinionEntity)e).toList();
+            ctx.assertTrue(summons.stream().allMatch(Objects::nonNull), "A wave counted a minion outside server entity tracking");
             for(var minion:summons){minion.setAiDisabled(true);ctx.assertTrue(minion.getMaxHealth()==20&&minion.getHealth()==20,"Minion does not have20health");ctx.assertTrue(minion.getMainHandStack().isOf(Items.IRON_SWORD),"Minion has the wrong weapon");ctx.assertTrue(minion.getHeight()<1.3F&&!minion.isPersistent(),"Tiny minion hitbox or native persistence wrong");ctx.assertFalse(minion.canPickUpLoot(),"Temporary minion can steal and destroy player gear");ctx.assertTrue(MobVariants.permanent(minion)&&!minion.hasStatusEffect(TetanusMod.TETANUS),"Minion appearance or self-damage state wrong");}
             boss.damage(ctx.getWorld().getDamageSources().genericKill(),10000);ctx.assertTrue(summons.stream().allMatch(Entity::isRemoved)&&state.rustruin$minionLeases().isEmpty(),"Boss death left active summons behind");
         }finally{WitherBossEncounter.bossDied(boss);boss.discard();cleanup(player);}ctx.complete();

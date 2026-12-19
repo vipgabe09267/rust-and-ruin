@@ -34,7 +34,12 @@ public final class RustCoating {
             if (!wax.isOf(Items.HONEYCOMB) || player.isSpectator() || metal.isEmpty()
                     || RustingSystem.rusted(metal.getItem()) == null || remaining(metal) > 0) return TypedActionResult.pass(wax);
             // One honeycomb per item prevents cheap coating of entire projectile stacks.
-            if (!player.getAbilities().creativeMode && wax.getCount() < metal.getCount()) return TypedActionResult.fail(wax);
+            if (!player.getAbilities().creativeMode && wax.getCount() < metal.getCount()) {
+                // Fabric stops a failed use callback on the client before sending the interaction.
+                if (world.isClient) player.sendMessage(Text.translatable("message.tetanusmod.short_wax",
+                        metal.getCount(), wax.getCount()), true);
+                return TypedActionResult.fail(wax);
+            }
             if (!world.isClient && coat(metal)) {
                 if (!player.getAbilities().creativeMode) wax.decrement(metal.getCount());
                 player.sendMessage(Text.translatable("message.tetanusmod.coated"), true);

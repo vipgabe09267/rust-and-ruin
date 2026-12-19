@@ -41,6 +41,7 @@ public final class GraphicalAcquisitionAudit {
     private final BlockPos tank=station.add(6,0,0);
     private volatile boolean weatherReady,weatherPicked,brushDone;
     private int brushIndex,brushSource;
+    private volatile int recoveredRust;
     private InventorySwap inventorySwap;
     private static final class InventorySwap {
         final int from,to,button;
@@ -286,14 +287,24 @@ public final class GraphicalAcquisitionAudit {
         }
         if(phase==16){
             if(brushDone){
-                if(!client.player.getOffHandStack().isOf(weatherInputs[brushIndex]))return false;
+                if(!client.player.getOffHandStack().isOf(weatherInputs[brushIndex])
+                        ||client.player.getInventory().count(ModItems.RUST)!=recoveredRust
+                        ||client.player.getMainHandStack().getDamage()!=brushIndex+1){
+                    if(phaseTicks>120)throw new IllegalStateException("Brush use "+(brushIndex+1)+" did not synchronize, expected "+recoveredRust+" Rust");
+                    return false;
+                }
                 org.slf4j.LoggerFactory.getLogger("tetanusmod").info("GRAPHICAL_ACQUIRE_PASS: {} from100tick water exposure and native pickup; actual client wire-brush use restored clean item",net.minecraft.registry.Registries.ITEM.getId(RustingSystem.rusted(weatherInputs[brushIndex])));
                 client.setScreen(new InventoryScreen(client.player));nextPhase(17);return false;
             }
             if(phaseTicks>120)throw new IllegalStateException("Native wire brush did not clean the acquired rusty item");
             server(client,()->{
                 var player=player(client);if(player.getOffHandStack().isOf(weatherInputs[brushIndex])){
-                    if(count(player,ModItems.RUST)>brushIndex+1||player.getMainHandStack().getDamage()!=brushIndex+1)throw new IllegalStateException("Client brushing produced excess Rust or incorrect durability");brushDone=true;
+                    // One roll per item. Either result is valid, but Rust cannot disappear or double.
+                    int total=count(player,ModItems.RUST);
+                    if(total<recoveredRust||total>recoveredRust+1||player.getMainHandStack().getDamage()!=brushIndex+1)
+                        throw new IllegalStateException("Brush use "+(brushIndex+1)+" changed Rust from "+recoveredRust+" to "+total+" with damage "+player.getMainHandStack().getDamage());
+                    recoveredRust=total;
+                    brushDone=true;
                 }
             });return false;
         }
@@ -311,8 +322,8 @@ public final class GraphicalAcquisitionAudit {
         if(phase==18){
             if(phaseTicks<8)return false;
             for(var input:weatherInputs)if(client.player.getInventory().count(input)!=1)throw new IllegalStateException("Restored clean item missing: "+input);
-            if(client.player.getInventory().count(ModItems.RUST)!=9||client.player.getMainHandStack().getDamage()!=9)throw new IllegalStateException("Final Rust/byproduct/durability did not synchronize");
-            screenshot(client,"acquire-all-nine-brushed");org.slf4j.LoggerFactory.getLogger("tetanusmod").info("GRAPHICAL_ACQUIRE_PASS: all nine weathering/cleaning pairs, nine earned Rust and nine durability consumed");finished=true;return true;
+            if(client.player.getInventory().count(ModItems.RUST)!=recoveredRust||client.player.getMainHandStack().getDamage()!=weatherInputs.length)throw new IllegalStateException("Final Rust/byproduct/durability did not synchronize");
+            screenshot(client,"acquire-all-nine-brushed");org.slf4j.LoggerFactory.getLogger("tetanusmod").info("GRAPHICAL_ACQUIRE_PASS: all nine weathering/cleaning pairs, {} earned Rust and nine durability consumed",recoveredRust);finished=true;return true;
         }
         throw new IllegalStateException("Unknown acquisition phase "+phase);
     }

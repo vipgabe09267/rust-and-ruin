@@ -66,13 +66,15 @@ public class FinalAuditGameTests implements FabricGameTest {
         player.setStackInHand(Hand.MAIN_HAND,new ItemStack(ModItems.RUSTED_REBAR));player.setStackInHand(Hand.OFF_HAND,new ItemStack(ModItems.RUSTY_HOOKLINE));
         var cow=ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3.5,5.5));cow.setAiDisabled(true);cow.setNoGravity(true);
         cow.equipStack(EquipmentSlot.OFFHAND,new ItemStack(ModItems.PROTECTIVE_GLOVES));
-        ctx.runAtTick(2,()->{
+        HooklineTarget.whenTracked(ctx, player, cow, () -> {
             float glove=TetanusMod.CONFIG.gloveProtectionChance,animal=TetanusMod.CONFIG.animalConversionChance;
             try {
                 TetanusMod.CONFIG.gloveProtectionChance=0;TetanusMod.CONFIG.animalConversionChance=0;
                 player.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES,cow.getBoundingBox().getCenter());
-                ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(),player,Hand.OFF_HAND);
-                ctx.assertTrue(cow.getHealth()==9&&cow.hasStatusEffect(TetanusMod.TETANUS),"Offhand hookline hit or infection failed");
+                var use = ModItems.RUSTY_HOOKLINE.use(ctx.getWorld(), player, Hand.OFF_HAND);
+                ctx.assertTrue(use.getResult().isAccepted(), "Offhand Hookline missed the tracked target at " + cow.getPos());
+                ctx.assertTrue(cow.getHealth() == 9 && cow.hasStatusEffect(TetanusMod.TETANUS),
+                        "Offhand Hookline hit failed, health=" + cow.getHealth() + ", effects=" + cow.getStatusEffects());
                 ctx.assertTrue(cow.getOffHandStack().getDamage()==1,"Hookline charged two exposures from main-hand weapon");
                 ctx.assertTrue(player.getOffHandStack().getDamage()==1&&player.getMainHandStack().getDamage()==0,"Wrong hand charged durability");
             }finally{TetanusMod.CONFIG.gloveProtectionChance=glove;TetanusMod.CONFIG.animalConversionChance=animal;}

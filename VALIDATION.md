@@ -1,6 +1,26 @@
 # Rust & Ruin validation
 
-## Unreleased quality pass (December 19, 2026)
+## 0.1.4-beta (December 19, 2026)
+
+`rust-and-ruin-0.1.4-beta.jar` · SHA-256 `1b462c78b935c8cf63670f664977d8d3aacc8046e82a3e91a3b93d36fd058f66`
+
+The versioned release differed from the tested candidate only in the version field of `fabric.mod.json`. It passed another **464/464** installed-server tests, graphical checks on plain Fabric, JEI and REI, and a three-launch upgrade from 0.1.3-beta.
+
+- **464/464** Fabric GameTests passed in four consecutive runs with the final test setup. Two ran from source in the existing development world. The installed JAR passed in a fresh world and again in that same saved world. An additional package check passed **120/120** tests, with some overlap.
+- **Inventory and workstations.** Death and respawn checks covered both values of keepInventory, Curse of Vanishing, and named, damaged gloves. Shift-click tests covered spare beacon payments, blocked and partial arrow batches, interrupted menus, and crafted item statistics.
+- **Saved worlds.** Three consecutive client launches verified a partial Camp Rations delivery, a death with inventory retention, separate glove pairs, and one reward. The same check passed when the first save came from the earlier 0.1.3-beta JAR.
+- **Client screens.** Plain Fabric, JEI and REI each completed 35 ordinary recipe transactions, 15 potion forms, nine weathering and brushing pairs, and 28 base advancement entries. Each installed client measured 169 tooltip samples in each of two fonts at 320 × 240 GUI units. Separate runs covered both workstations, case selection with the mouse and keyboard, and glove rendering with opaque sleeves.
+- **Wither.** Six installed-client rituals verified the first wave in Creative and Survival, minion cleanup, 50 XP, one special star and no ordinary star. All 48 repeated timing checks passed inside an enclosed arena. Separate tests cover loaded terrain without entity ticks and chunks where entity tracking has stopped.
+- **Dragon.** Mixed crystals summoned the normal dragon. Four live special crystals produced the 1,100-health variant. Removing one or all four offerings before dragon recovery kept the replacement at 200 health. The player rose 10 blocks during the grab. The repeat fight yielded 1,000 XP, one sword, and an egg that the player placed. The client displayed 30 advancement nodes at GUI scales 2, 3, 4, and 6.
+- **World generation.** Seed 0 produced a cave camp and clinics in plains, desert, savanna, snowy and taiga villages. Checks covered location commands, entrances, native residents, both cabinet halves, and opening supply chests.
+- **Endurance.** The final JAR ran for 35 minutes (43,217 game ticks). Each of 73 cycles accepted four live ritual crystals, rejected the group after each removal, and checked Wither waves through the six-minion cap. The server verified 438 minion spawns and removals, 4,672 smithed arrows, 1,189 prescriptions and 1,487 Rust recovered from 2,325 nails (64.0%).
+- **Earlier endurance run.** Before the dragon recovery fix, a 100-minute run completed 205 cycles over 122,444 game ticks. The server checked 1,230 minion spawns and removals, 13,120 smithed arrows, 3,343 prescriptions, item saves, and vaccine expiry. Brushing 6,647 nails recovered 4,330 Rust (65.1%).
+- **Hookline.** A saved target overlapped the new cow in the development world. In 400 controlled repetitions the older cow intercepted every cast. Removing overlapping test dummies fixed all 400 repetitions. Another 64 paired checks at the same chunk boundary confirmed that an untracked target cost no durability or cooldown and a tracked one took a single hit.
+- **Test isolation.** The advancement journey runs before incidental unlocks. Beacon fixtures remove their powered blocks so a later potion check does not inherit Tetanus resistance. The completed dragon fight fixture skips the legacy world scan that could remove a neighboring test’s dragon.
+
+These are scripted local checks on Minecraft 1.20.1, Fabric Loader 0.16.14 and Java 17. Boss tests use controlled arenas and finishing hits. They do not measure fight difficulty or public multiplayer performance.
+
+## Earlier local build (December 19, 2026)
 
 - **447/447** native Minecraft GameTests passed on the final sources. **65/65** tests passed with the packaged JAR installed. The published beta reproduced the End-return treatment and off-axis reward failures.
 - Graphical runs passed with plain Fabric, JEI, and REI on local disposable saves. They checked the Field Guide at 320×240, workstation transactions, Creative and Survival glove equipment, and the beacon and 30 advancement nodes at four GUI scales.

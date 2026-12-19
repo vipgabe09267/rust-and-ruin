@@ -1,6 +1,7 @@
 package com.tetanusmod.network;
 
 import com.tetanusmod.config.ModConfig;
+import com.tetanusmod.medical.ClinicNoticeBoardScreenHandler;
 import net.minecraft.network.PacketByteBuf;
 import java.util.UUID;
 
@@ -14,6 +15,23 @@ public final class ModPacketDecoder {
         int id=buffer.readUnsignedByte();if(id<1||id>100)throw new IllegalArgumentException("Invalid medic screen id");
         return new MedicScreen(id,flag(buffer));
     }
+    public record BoardProgress(int syncId, int selection, int step, int remaining) {}
+
+    public static BoardProgress boardProgress(PacketByteBuf buffer) {
+        if (buffer.readableBytes() != 4) throw new IllegalArgumentException("Invalid board update length");
+        int id = buffer.readUnsignedByte();
+        int choice = buffer.readUnsignedByte();
+        int index = buffer.readUnsignedByte();
+        int left = buffer.readUnsignedByte();
+        if (id < 1 || id > 100 || choice >= ClinicNoticeBoardScreenHandler.CASES.size())
+            throw new IllegalArgumentException("Invalid board or case");
+        var steps = ClinicNoticeBoardScreenHandler.CASES.get(choice).steps();
+        boolean reporting = index == steps.size() && left == 0 && steps.get(index - 1).work() != null;
+        if (!reporting && (index >= steps.size() || left == 0 || left > steps.get(index).amount()))
+            throw new IllegalArgumentException("Invalid case progress");
+        return new BoardProgress(id, choice, index, left);
+    }
+
     private static boolean flag(PacketByteBuf buffer){int value=buffer.readUnsignedByte();if(value>1)throw new IllegalArgumentException("Invalid flag");return value==1;}
     public static Presence presence(PacketByteBuf buffer) {
         if(buffer.readableBytes()!=17)throw new IllegalArgumentException("Invalid presence length");

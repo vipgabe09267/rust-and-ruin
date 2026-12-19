@@ -37,7 +37,7 @@ The tables cover the visible mod milestones. Find ingredient lists and layouts i
 | --- | --- |
 | **The Doctor Is In** | Place a Medicine Cabinet. |
 | **Doctor's Orders** | Complete a trade with a medic. For a treatment, write a prescription first and bring it with the requested emeralds. Supply trades also count. |
-| **Special Delivery** | Sneak and right-click a medic, complete both case objectives, and return to a medic of the same kind if your case ends with fieldwork. |
+| **Special Delivery** | Accept a case at a Clinic Notice Board or by sneaking and right-clicking a medic. Complete both steps. Hand in clinic cases to a Village Medic and camp cases to a Field Medic. If you finish with fieldwork, sneak and right-click the medic again to claim the reward. |
 | **Clean Bill of Health** | Right-click a permanently tetanized or rabid animal with a Veterinary Kit and cure it. |
 | **Tetanized Mob** | Permanently convert a creature through a rusty attack or by using Rust on an iron golem. Permanent mutation uses a chance roll. |
 | **Tetanized Guardian** | Permanently mutate an iron golem with a rusty attack or by using Rust on it. Each Survival attempt with Rust uses one Rust. |

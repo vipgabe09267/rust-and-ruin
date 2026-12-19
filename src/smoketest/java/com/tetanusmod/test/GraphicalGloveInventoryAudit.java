@@ -5,6 +5,7 @@ import com.tetanusmod.registry.ModItems;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
@@ -30,10 +31,12 @@ final class GraphicalGloveInventoryAudit {
 
         switch (phase) {
             case 0 -> {
+                // Wait for the join screen to close before inspecting the player's inventory.
+                if (client.currentScreen != null || client.player.age < 30) return false;
                 server(client, player -> {
                     original = player.playerScreenHandler.getSlot(GloveInventory.SLOT).getStack().copy();
                     originalMode = player.interactionManager.getGameMode();
-                    player.closeHandledScreen();
+                    if (player.currentScreenHandler != player.playerScreenHandler) player.closeHandledScreen();
                     player.changeGameMode(GameMode.CREATIVE);
                     player.playerScreenHandler.getSlot(GloveInventory.SLOT).setStack(ItemStack.EMPTY);
                     player.playerScreenHandler.sendContentUpdates();
@@ -63,17 +66,24 @@ final class GraphicalGloveInventoryAudit {
                 select(screen, ItemGroup.Type.INVENTORY);
                 var slot = screen.getScreenHandler().getSlot(GloveInventory.SLOT);
                 require(equipped(slot), "A native glove update was lost while the Creative catalog was open");
+                next();
+            }
+            case 4 -> {
+                if (ticks < 8) return false;
+                var screen = (CreativeInventoryScreen) client.currentScreen;
+                var slot = screen.getScreenHandler().getSlot(GloveInventory.SLOT);
+                capture(client, "creative");
                 click(screen, slot);
                 require(slot.getStack().isEmpty(), "Creative gloves could not be picked up");
                 next();
             }
-            case 4 -> {
+            case 5 -> {
                 if (ticks < 8) return false;
                 server(client, player -> require(player.playerScreenHandler.getSlot(GloveInventory.SLOT).getStack().isEmpty(),
                         "Removing the gloves in Creative did not update the server"));
                 next();
             }
-            case 5 -> {
+            case 6 -> {
                 if (!serverReady) return false;
                 var screen = (CreativeInventoryScreen) client.currentScreen;
                 var slot = screen.getScreenHandler().getSlot(GloveInventory.SLOT);
@@ -81,7 +91,7 @@ final class GraphicalGloveInventoryAudit {
                 require(equipped(slot), "Creative gloves could not be put back");
                 next();
             }
-            case 6 -> {
+            case 7 -> {
                 if (ticks < 8) return false;
                 server(client, player -> {
                     require(equipped(player.playerScreenHandler.getSlot(GloveInventory.SLOT)),
@@ -90,19 +100,20 @@ final class GraphicalGloveInventoryAudit {
                 });
                 next();
             }
-            case 7 -> {
+            case 8 -> {
                 if (!serverReady || client.interactionManager.hasCreativeInventory()) return false;
                 client.setScreen(new InventoryScreen(client.player));
                 next();
             }
-            case 8 -> {
-                if (!(client.currentScreen instanceof InventoryScreen screen)) return false;
+            case 9 -> {
+                if (!(client.currentScreen instanceof InventoryScreen screen) || ticks < 8) return false;
+                capture(client, "survival");
                 require(equipped(screen.getScreenHandler().getSlot(GloveInventory.SLOT)),
                         "The equipped gloves or their durability changed in Survival");
                 server(client, player -> player.changeGameMode(GameMode.CREATIVE));
                 next();
             }
-            case 9 -> {
+            case 10 -> {
                 if (!serverReady || !client.interactionManager.hasCreativeInventory()) return false;
                 if (!(client.currentScreen instanceof CreativeInventoryScreen screen)) {
                     client.setScreen(new InventoryScreen(client.player));
@@ -119,10 +130,15 @@ final class GraphicalGloveInventoryAudit {
                 });
                 next();
             }
-            case 10 -> { return serverReady; }
+            case 11 -> { return serverReady; }
             default -> throw new IllegalStateException("Invalid glove inventory probe phase");
         }
         return false;
+    }
+
+    private void capture(MinecraftClient client, String mode) {
+        ScreenshotRecorder.saveScreenshot(client.runDirectory, "glove-inventory-" + mode + ".png",
+                client.getFramebuffer(), message -> {});
     }
 
     private boolean equipped(Slot slot) {

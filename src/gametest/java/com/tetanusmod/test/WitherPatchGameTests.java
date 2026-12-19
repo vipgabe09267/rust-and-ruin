@@ -36,12 +36,17 @@ public final class WitherPatchGameTests implements FabricGameTest {
     }
     @GameTest(templateName=SPACE,batchId="wither_patch_native_creative",tickLimit=980)
     public void nativeWorldTicksSummonVisibleWavesForCreativeObserversWithoutTargetingThem(TestContext ctx){
-        arena(ctx);var player=player(ctx,true);var boss=boss(ctx,12);var state=(WitherBossState)boss;var first=new ArrayList<WitherMinionEntity>();int[] observed={-1,-1,-1};
+        arena(ctx);var player=player(ctx,true);var boss=boss(ctx,12);var state=(WitherBossState)boss;var first=new ArrayList<WitherMinionEntity>();int[] observed={-1,-1,-1,-1};
         ctx.runAtTick(190,()->observed[0]=state.rustruin$minionLeases().size());
-        ctx.runAtTick(320,()->{for(var id:state.rustruin$minionLeases().keySet())if(ctx.getWorld().getEntity(id) instanceof WitherMinionEntity m)first.add(m);observed[1]=state.rustruin$minionCooldown();state.rustruin$minionCooldown(600);});
+        ctx.runAtTick(320,()->{for(var id:state.rustruin$minionLeases().keySet())if(ctx.getWorld().getEntity(id) instanceof WitherMinionEntity m)first.add(m);observed[1]=state.rustruin$minionCooldown();observed[3]=boss.age;state.rustruin$minionCooldown(600);});
         ctx.runAtTick(919,()->observed[2]=state.rustruin$minionLeases().size());
         ctx.runAtTick(930,()->{try{
-            ctx.assertTrue(observed[0]==0,"First minions appeared before the10second post-shield minimum");ctx.assertTrue(first.size()==2,"Live native mobTick did not summon its first wave for a Creative observer");ctx.assertTrue(observed[1]>=480&&observed[1]<=1200,"Successful first wave did not schedule a30-60second next interval");ctx.assertTrue(observed[2]==2&&state.rustruin$minionLeases().size()==4,"Native AI skipped, doubled, or prematurely repeated its30second minimum wave");
+            ctx.assertTrue(observed[0] == 0, "First minions appeared before the 10 second post-shield minimum");
+            ctx.assertTrue(first.size() == 2, "Native AI did not summon its first wave for a Creative observer");
+            ctx.assertTrue(observed[1] >= 480 && observed[1] <= 1200, "First wave did not schedule a 30 to 60 second interval");
+            ctx.assertTrue(boss.age - observed[3] == 610, "Boss received " + (boss.age - observed[3]) + " of 610 expected AI ticks");
+            ctx.assertTrue(observed[2] == 2 && state.rustruin$minionLeases().size() == 4,
+                    "Expected two summons before the 30 second cooldown and four after it");
             for(var id:state.rustruin$minionLeases().keySet()){var minion=(WitherMinionEntity)ctx.getWorld().getEntity(id);ctx.assertTrue(minion!=null&&minion.isAlive()&&minion.getMaxHealth()==20,"Native wave minion missing or wrong health");ctx.assertTrue(minion.getTarget()!=player,"Summon attacked a Creative observer");ctx.assertTrue(minion.getY()<ctx.getAbsolutePos(new BlockPos(0,8,0)).getY(),"Flying boss hid its minions above the player's roof");}
         }finally{clean(boss,player);}ctx.complete();});
     }
@@ -61,7 +66,17 @@ public final class WitherPatchGameTests implements FabricGameTest {
             arena(ctx);for(int i=0;i<20;i++)boss.tick();ctx.assertTrue(state.rustruin$minionLeases().size()==2,"Native wave did not recover after its floor became available");
         }finally{clean(boss,player);}ctx.complete();
     }
-    private static void arena(TestContext ctx){for(int x=1;x<=25;x++)for(int z=1;z<=25;z++)for(int y=1;y<=8;y++)ctx.setBlockState(x,y,z,y==1||y==8||x==1||x==25||z==1||z==25?Blocks.BEDROCK:Blocks.AIR);}
+    private static void arena(TestContext ctx) {
+        // The player and summons stay below the roof. Keep the flying Wither inside
+        // the ticking test area above it, with native movement and AI still enabled.
+        for (int x = 1; x <= 25; x++) for (int z = 1; z <= 25; z++) {
+            boolean wall = x == 1 || x == 25 || z == 1 || z == 25;
+            for (int y = 1; y <= 18; y++) {
+                boolean boundary = wall || y == 1 || y == 8 || y == 18;
+                ctx.setBlockState(x, y, z, boundary ? Blocks.BEDROCK : Blocks.AIR);
+            }
+        }
+    }
     private static ServerPlayerEntity player(TestContext ctx,boolean creative){var world=ctx.getWorld();var p=new ServerPlayerEntity(world.getServer(),world,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"wither-native"));world.getServer().getPlayerManager().onPlayerConnect(new net.minecraft.network.ClientConnection(net.minecraft.network.NetworkSide.SERVERBOUND),p);p.changeGameMode(creative?GameMode.CREATIVE:GameMode.SURVIVAL);p.setNoGravity(true);p.setPosition(ctx.getAbsolute(new Vec3d(12.5,2,12.5)));p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE,20000,4));p.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION,20000,4));return p;}
     private static WitherEntity boss(TestContext ctx,int y){var b=EntityType.WITHER.create(ctx.getWorld());b.setPosition(ctx.getAbsolute(new Vec3d(12.5,y,12.5)));b.setNoGravity(true);b.setInvulTimer(5);ctx.getWorld().spawnEntity(b);MobVariants.makePermanent(b);return b;}
     private static void clean(WitherEntity boss,ServerPlayerEntity player){WitherBossEncounter.bossDied(boss);boss.discard();player.getServer().getPlayerManager().remove(player);player.discard();}

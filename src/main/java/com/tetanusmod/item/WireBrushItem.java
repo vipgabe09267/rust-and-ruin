@@ -32,7 +32,9 @@ public final class WireBrushItem extends Item {
         if (clean == null) return TypedActionResult.pass(brush);
         // Clean one stack, requiring one brush durability per item. Refuse partial/ambiguous conversions.
         int cost = rusty.getCount();
-        if (!user.getAbilities().creativeMode && brush.getMaxDamage() - brush.getDamage() < cost) {
+        int remaining = brush.getMaxDamage() - brush.getDamage();
+        if (!user.getAbilities().creativeMode && remaining < cost) {
+            if (!world.isClient) user.sendMessage(Text.translatable("message.tetanusmod.brush_worn", cost, remaining), true);
             return TypedActionResult.fail(brush);
         }
         if (!world.isClient) {

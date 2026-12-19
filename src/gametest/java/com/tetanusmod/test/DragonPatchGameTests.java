@@ -172,7 +172,11 @@ public class DragonPatchGameTests implements FabricGameTest {
         var world=ctx.getWorld();var spike=EndSpikeFeature.getSpikes(world).get(0);
         var base=new BlockPos(spike.getCenterX(),spike.getHeight()+1,spike.getCenterZ());world.getChunk(base);
         var ordinary=new EndCrystalEntity(EntityType.END_CRYSTAL,world);ordinary.setPosition(Vec3d.ofBottomCenter(base));world.spawnEntity(ordinary);
-        var fight=new EnderDragonFight(world,world.getSeed(),EnderDragonFight.Data.DEFAULT);
+        // A finished fight has no pending migration. A legacy scan can discard a different
+        // test's living dragon and trigger a replacement before this tick reaches the ritual check.
+        var completed = new EnderDragonFight.Data(false, true, true, false,
+                Optional.empty(), Optional.empty(), Optional.empty());
+        var fight = new EnderDragonFight(world, world.getSeed(), completed);
         var field=EnderDragonFight.class.getDeclaredField("crystals");field.setAccessible(true);
         var offerings=new ArrayList<EndCrystalEntity>();for(int i=0;i<4;i++){var c=new TetanizedEndCrystalEntity(DragonContent.CRYSTAL_ENTITY,world);c.discard();offerings.add(c);}field.set(fight,offerings);
         try{fight.tick();ctx.assertTrue(!ordinary.isRemoved(),"A completed/aborted stale offering list kept infecting ordinary pillar crystals");}

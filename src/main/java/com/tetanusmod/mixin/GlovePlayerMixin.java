@@ -42,7 +42,9 @@ public abstract class GlovePlayerMixin implements GloveInventory {
             rustruin$gloves().setStack(0,self.getOffHandStack());self.setStackInHand(Hand.OFF_HAND,ItemStack.EMPTY);
         }
     }
-    @Inject(method="dropInventory",at=@At("TAIL"))
+    // Follow vanilla's decision to drop the inventory, including keepInventory.
+    @Inject(method = "dropInventory", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/entity/player/PlayerInventory;dropAll()V"))
     private void drop(CallbackInfo ci){
         var self=(PlayerEntity)(Object)this;var stack=rustruin$gloves().removeStack(0);
         if(!stack.isEmpty()&&!net.minecraft.enchantment.EnchantmentHelper.hasVanishingCurse(stack))self.dropItem(stack,true,false);

@@ -40,6 +40,7 @@ public final class TetanusClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
             int coating = com.tetanusmod.rust.RustCoating.remaining(stack);
             if (coating > 0) lines.add(net.minecraft.text.Text.translatable("tooltip.tetanusmod.coating", (coating + 19) / 20).formatted(net.minecraft.util.Formatting.GOLD));
+            ItemTooltipLayout.wrapDescriptions(lines);
         });
         com.tetanusmod.item.FieldGuideItem.open=()->net.minecraft.client.MinecraftClient.getInstance().setScreen(new FieldGuideScreen());
         InfectedPlayerList.initialize();

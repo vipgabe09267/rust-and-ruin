@@ -76,14 +76,22 @@ public final class MedicCases {
         private String id() { return name().toLowerCase(Locale.ROOT); }
         public Text title() { return Text.translatable(TEXT + id()); }
         public boolean isField() { return field; }
+        public List<Step> steps() { return steps; }
         public Text preview() {
-            return Text.empty().append(describe(steps.get(0))).append("\n").append(describe(steps.get(1)));
+            return Text.empty().append(describe(0, steps.get(0).amount())).append("\n")
+                    .append(describe(1, steps.get(1).amount()));
         }
 
-        private static Text describe(Step step) {
-            return step.delivery() != null
-                    ? Text.translatable(TEXT + "delivery_amount", step.amount(), step.delivery().getName())
-                    : Text.translatable(TEXT + "work." + step.work().name().toLowerCase(Locale.ROOT), step.amount());
+        public Text describe(int index, int amount) {
+            var step = steps.get(index);
+            if (step.delivery() != null)
+                return Text.translatable(TEXT + "delivery_amount", amount, step.delivery().getName());
+            if (step.work() == Work.CAVE_PATROL && amount == 1) return Text.translatable(TEXT + "patrol_last");
+            return Text.translatable(TEXT + "work." + step.work().name().toLowerCase(Locale.ROOT), amount);
+        }
+
+        public Text payout() {
+            return Text.translatable(TEXT + "reward", emeralds, rewardCount, reward.getName());
         }
     }
 
@@ -100,6 +108,7 @@ public final class MedicCases {
 
         @Nullable public CaseFile activeCase() { return active; }
         @Nullable public Step currentStep() { return active == null || step == STEPS ? null : active.steps.get(step); }
+        public int stepIndex() { return step; }
         public int remaining() {
             Step goal = currentStep();
             return goal == null ? 0 : goal.amount() - count;
@@ -189,7 +198,7 @@ public final class MedicCases {
         if (goal == null) return Text.translatable(TEXT + "report", file.title(), medicRole(file.field));
         Text objective = goal.delivery() != null
                 ? Text.translatable(TEXT + "deliver", progress.remaining(), goal.delivery().getName())
-                : Text.translatable(TEXT + "work." + goal.work().name().toLowerCase(Locale.ROOT), progress.remaining());
+                : file.describe(progress.stepIndex(), progress.remaining());
         return Text.translatable(TEXT + "objective", file.title(), progress.step + 1, STEPS, objective);
     }
 

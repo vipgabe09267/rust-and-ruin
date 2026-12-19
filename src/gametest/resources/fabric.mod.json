@@ -56,7 +56,8 @@
                                                 "com.tetanusmod.test.BossCombatGameTests",
                                                 "com.tetanusmod.test.DragonPatchGameTests",
                                                 "com.tetanusmod.test.WitherPatchGameTests",
-                                                "com.tetanusmod.test.FinalShotGameTests"
+                                                "com.tetanusmod.test.FinalShotGameTests",
+                                                "com.tetanusmod.test.InventoryInteractionGameTests"
                                             ],
                         "main":  [
                                      "com.tetanusmod.test.TentNoiseTestWorldBootstrap"

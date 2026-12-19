@@ -50,6 +50,7 @@ public final class GraphicalClinicDiscoveryAudit {
     private Snapshot snapshot;
     private Perspective originalPerspective;
     private int originalFov,index,phase,phaseTicks,ticks,settled,messageBase,readinessPolls,portraitAttempts;
+    private int cabinetAttempts;
     private long seed,generationFinishedAt;
     private boolean started,complete,restoreQueued;
     private Path output,manifestPath;
@@ -95,7 +96,10 @@ public final class GraphicalClinicDiscoveryAudit {
                 var reply=awaitCommand(client);if(reply==null)return false;nativeLocate=reply;recordCommand(reply);
                 require(aliasLocate.start.equals(reply.start)&&aliasLocate.entrance.equals(reply.entrance),"Native and convenience locate commands disagree");
                 require(new ChunkPos(reply.start).equals(candidate().start),"Locate found a different clinic start than the native themed candidate: "+reply.start+" expected "+candidate().start);
-                screenshot(client,"locate-chat");client.setScreen(null);pending=server(client,this::loadClinic);next(5);
+                screenshot(client,"locate-chat");
+                client.setScreen(null);
+                client.inGameHud.getChatHud().clear(false);
+                pending=server(client,this::loadClinic);next(5);
             }
             case 5->{if(done()){camera=(Camera)pending.join();pending=null;settled=0;next(6);}}
             case 6->{
@@ -108,11 +112,29 @@ public final class GraphicalClinicDiscoveryAudit {
             case 7->{
                 if(!atCamera(client)||clientMedic(client)==null){settled=0;return false;}
                 if(++settled<30)return false;row.put("ClientMedicUuid",medicId.toString());screenshot(client,"exterior");
-                pending=server(client,p->move(p,local(4.5,2,4.5),Vec3d.ofCenter(cabinet).add(0,0.5,0)));next(8);
+                cabinetAttempts = 0;
+                pending = server(client, this::cabinetCamera);
+                next(8);
             }
             case 8->{if(done()){camera=(Camera)pending.join();settled=0;next(9);}}
             case 9->{
-                if(!atCamera(client)||!clientCabinet(client)){settled=0;return false;}if(++settled<30)return false;screenshot(client,"cabinet-interior");
+                if (!clientCabinet(client)) {
+                    require(phaseTicks < 120, "Both halves of the complete clinic cabinet must reach the client");
+                    settled = 0;
+                    return false;
+                }
+                if (!atCamera(client) || !(client.crosshairTarget instanceof BlockHitResult hit)
+                        || hit.getType() != HitResult.Type.BLOCK || !isCabinet(hit.getBlockPos())) {
+                    settled = 0;
+                    if (phaseTicks >= 40) {
+                        pending = server(client, this::cabinetCamera);
+                        next(8);
+                    }
+                    return false;
+                }
+                if (++settled < 30) return false;
+                row.put("CabinetObserverAttempts", cabinetAttempts);
+                screenshot(client, "cabinet-interior");
                 pending=server(client,this::medicCamera);next(10);
             }
             case 10->{if(done()){camera=(Camera)pending.join();settled=0;next(11);}}
@@ -181,6 +203,30 @@ public final class GraphicalClinicDiscoveryAudit {
         require(Registries.VILLAGER_TYPE.getId(medic.getVillagerData().getType()).equals(new Identifier("minecraft",expected))&&medic.getExperience()>0,"Native village medic lacks themed type or stable profession");
         require(!medic.writeNbt(new net.minecraft.nbt.NbtCompound()).getBoolean("RustRuinFieldMedic"),"Ordinary clinic medic incorrectly uses cave-field scarcity");medicId=medic.getUuid();row.put("NativeMedicUuid",medicId.toString());row.put("NativeMedicVillagerType",expected);row.put("NativeMedicExperience",medic.getExperience());return true;
     }
+    private boolean isCabinet(BlockPos pos) {
+        return cabinet.equals(pos) || cabinet.up().equals(pos);
+    }
+
+    // The working medic can push the observer away. Move only the observer, never the resident.
+    private Camera cabinetCamera(ServerPlayerEntity player) {
+        require(++cabinetAttempts <= 8, "Could not keep the native clinic cabinet in view");
+        var world = player.getServerWorld();
+        var target = Vec3d.ofCenter(cabinet).add(0, 0.6, 0);
+        double[][] views = {{4.5, 4.5}, {3.5, 6.5}, {4.5, 8.5}, {3.5, 5.5}, {3.5, 7.5}, {4.5, 6.5}};
+        for (int n = 0; n < views.length; n++) {
+            var view = views[(cabinetAttempts - 1 + n) % views.length];
+            var pos = local(view[0], 2, view[1]);
+            var box = player.getBoundingBox().offset(pos.subtract(player.getPos()));
+            if (!world.isSpaceEmpty(player, box) || !world.getOtherEntities(player, box.expand(0.3),
+                    e -> e instanceof VillagerEntity).isEmpty()) continue;
+            var eyes = pos.add(0, player.getEyeHeight(player.getPose()), 0);
+            var hit = world.raycast(new RaycastContext(eyes, target, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.NONE, player));
+            if (hit.getType() == HitResult.Type.BLOCK && isCabinet(hit.getBlockPos())) return move(player, pos, target);
+        }
+        throw new IllegalStateException("No unobstructed viewpoint for the natural clinic cabinet at " + cabinet);
+    }
+
     private void retryMedicCamera(MinecraftClient client,String reason){
         row.put("LastMedicObserverRetry",reason);pending=server(client,this::medicCamera);next(10);
     }

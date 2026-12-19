@@ -86,7 +86,11 @@ public class ExpansionRegressionGameTests implements FabricGameTest {
         for(int y=7;y<ctx.getWorld().getTopY();y++)ctx.getWorld().setBlockState(ctx.getAbsolutePos(new BlockPos(4,y,4)),Blocks.AIR.getDefaultState());
         var player=ctx.createMockCreativeServerPlayerInWorld();player.setNoGravity(true);player.setPosition(ctx.getAbsolute(new Vec3d(4,7,4)));ModBeacons.BLOCK.onPlaced(ctx.getWorld(),ctx.getAbsolutePos(pos),ModBeacons.BLOCK.getDefaultState(),player,new ItemStack(ModBeacons.BLOCK));awarded(ctx,player,"beacon_placed",true);
         var beacon=(TetanizedBeaconEntity)ctx.getBlockEntity(pos);var nbt=beacon.createNbt();nbt.putInt("Primary",net.minecraft.registry.Registries.STATUS_EFFECT.getRawId(StatusEffects.HASTE));nbt.putInt("Secondary",net.minecraft.registry.Registries.STATUS_EFFECT.getRawId(StatusEffects.HASTE));beacon.readNbt(nbt);
-        ctx.runAtTick(150,()->{ctx.assertTrue(player.hasStatusEffect(TetanusMod.VACCINATED)&&player.getStatusEffect(StatusEffects.HASTE).getAmplifier()==2,"Real beacon did not grant passive resistance/Haste III");awarded(ctx,player,"beacon_full",true);for(String id:new String[]{"nether/create_beacon","nether/create_full_beacon"}){var advancement=player.getServer().getAdvancementLoader().get(new Identifier(id));ctx.assertTrue(!player.getAdvancementTracker().getProgress(advancement).isDone(),"Custom beacon awarded vanilla advancement "+id);}player.discard();ctx.complete();});
+        ctx.runAtTick(150,()->{ctx.assertTrue(player.hasStatusEffect(TetanusMod.VACCINATED)&&player.getStatusEffect(StatusEffects.HASTE).getAmplifier()==2,"Real beacon did not grant passive resistance/Haste III");awarded(ctx,player,"beacon_full",true);for(String id:new String[]{"nether/create_beacon","nether/create_full_beacon"}){var advancement=player.getServer().getAdvancementLoader().get(new Identifier(id));ctx.assertTrue(!player.getAdvancementTracker().getProgress(advancement).isDone(),"Custom beacon awarded vanilla advancement "+id);}
+            ctx.setBlockState(pos, Blocks.AIR);
+            player.discard();
+            ctx.complete();
+        });
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void creativeGlovePacketsRejectSurvivalAndWrongItems(TestContext ctx){

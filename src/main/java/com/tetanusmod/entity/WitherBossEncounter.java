@@ -48,8 +48,9 @@ public final class WitherBossEncounter {
             minion.initialize(world,world.getLocalDifficulty(feet),SpawnReason.MOB_SUMMONED,null,null);
             minion.assignBoss(boss.getUuid(),world.getTime()+MINION_LIFETIME);
             if(!target.isCreative())minion.setTarget(target);
-            if(world.spawnEntity(minion)){
-                state.rustruin$minionLeases().put(minion.getUuid(),minion.expiresAt());spawned++;
+            if (world.spawnEntity(minion) && minion.isAlive() && world.getEntity(minion.getUuid()) == minion) {
+                state.rustruin$minionLeases().put(minion.getUuid(), minion.expiresAt());
+                spawned++;
                 world.spawnParticles(net.minecraft.particle.ParticleTypes.SMOKE,minion.getX(),minion.getBodyY(0.5),minion.getZ(),8,0.25,0.3,0.25,0.02);
             }else minion.discard();
         }
@@ -66,7 +67,9 @@ public final class WitherBossEncounter {
     }
     /** Boss summons may appear in light, but never in fluids, inside blocks or without a floor. */
     public static boolean safePosition(ServerWorld world,WitherMinionEntity minion,BlockPos feet){
-        if(!world.isChunkLoaded(feet)||!world.getWorldBorder().contains(feet)||feet.getY()<=world.getBottomY()||feet.getY()+2>=world.getTopY())return false;
+        // A chunk can still have terrain while its entities are no longer tracked or ticking.
+        if (!world.isChunkLoaded(feet) || !world.shouldTick(feet) || !world.getWorldBorder().contains(feet)
+                || feet.getY() <= world.getBottomY() || feet.getY() + 2 >= world.getTopY()) return false;
         if(!world.getBlockState(feet.down()).isSideSolidFullSquare(world,feet.down(),Direction.UP))return false;
         minion.setPosition(feet.getX()+0.5,feet.getY(),feet.getZ()+0.5);
         var box=minion.getBoundingBox();

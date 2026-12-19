@@ -4,7 +4,7 @@ Throw nails, set rusty traps, and fight infected creatures. **Rust & Ruin** adds
 
 ## Weapons that weather
 
-Fight with throwable nails, rebar, metal pipes, and spears. Leave supported metal equipment in water for **five seconds** or exposed rain for **fifteen seconds** to rust it. Rusty weapons can spread Tetanus. A wire brush cleans them. Every cleaned item rolls a **65% chance** to return one Rust, including each nail in a full stack. Wax clean equipment with honeycomb to delay corrosion.
+Fight with throwable nails, rebar, metal pipes, and spears. Leave supported metal equipment in water for **five seconds** or exposed rain for **fifteen seconds** to rust it. Rusty weapons can spread Tetanus. Hold a **Wire Brush** in one hand and a rusty stack in the other. In Survival, cleaning needs one point of brush durability per item. Each cleaned item has its own **65% chance** to return one Rust. To delay corrosion, wax clean equipment with one honeycomb per item. The action bar tells you if you’re short.
 
 Set caltrops and barbed wire, or catch creatures and Survival players in **bear traps**. A trap snaps shut, holds its victim with Slowness X, and needs a **Trap Reset Tool** before it can catch someone else. Resetting opens the jaws and gives three seconds to move clear. Rusty traps can infect their victims.
 
@@ -20,7 +20,7 @@ The **Iron Spear** has seven base damage, a slower swing than an iron sword, and
 - **Salmonella** causes cosmetic vomiting, nausea, hunger loss, and light nonlethal damage. Raw Infected Meat causes Salmonella only. Cook it before eating.
 - **Rabies** lasts until death or treatment with Rabies Cure. It removes one heart of maximum health each minute until two hearts remain, then causes recurring nausea. Rabies deals no direct damage. Hearts turn purple-red.
 
-Equip **Protective Gloves** in their dedicated inventory slot. They have 192 durability, appear on your character, and accept Unbreaking and Mending. Separate Tetanus and Rabies vaccines lower the risk of a new infection; they do not cure an existing one. Vaccination is protection, not immunity.
+Equip **Protective Gloves** in their dedicated inventory slot. They have 192 durability, appear on your character, and accept Unbreaking and Mending. With `keepInventory` enabled, equipped gloves stay on through death. A spare pair can stay in your offhand. Tetanus and Rabies vaccines reduce the chance of a new infection. Neither cures an existing one.
 
 The **Tetanus Protection** shield enchantment reduces infection risk from Tetanus I by 65% and Tetanus II by 40%.
 
@@ -42,7 +42,11 @@ Find a medic in a village clinic, or place a **Medicine Cabinet** to give an une
 
 Treatment trades require emeralds **and one Medical Prescription**. The **Prescription Writer** is the only survival source for prescriptions. Use **one paper + one ink sac** in the Writer. Craft the table, find it in a newly generated clinic or cave camp, or buy the table from a medic who stocks it. Village medicine offers have **2–4 purchases per delivery** and restock at most once per in-game day.
 
-Use a **Clinic Notice Board** to choose a case and hover over it to preview both objectives. Boards are craftable and appear in newly generated clinics and cave camps. You can also accept a rotating case by sneaking and right-clicking a medic. Bring requested items in your **main hand** and sneak-interact, using partial stacks if needed. After fieldwork, report back to any medic of the case's kind. Use **`/mediccase`** to check your objective or **`/mediccase abandon`** to drop the case. Complete one case per in-game day for emeralds, supplies, a discount with that medic, and **Special Delivery**.
+Find a **Clinic Notice Board** in a new clinic or cave camp, or craft one. Hover over a case or focus it with Tab and the arrow keys to see both objectives and the exact reward. Click or press Enter to accept. You can also sneak and right-click a medic for a rotating case.
+
+Reopen the board to see what’s left. Take clinic deliveries to a **Village Medic** and camp deliveries to a **Field Medic**. Hold supplies in your main hand and right-click the medic while sneaking. Partial stacks count. If the last step is fieldwork, return to the same kind of medic to collect your reward.
+
+Use `/mediccase` to check your objective or `/mediccase abandon` to drop the case. Complete one case per in-game day for emeralds, supplies, a discount with that medic, and **Special Delivery**.
 
 New villages have a **55% clinic roll** where terrain and space allow. Clinics and uniforms match plains, desert, savanna, snowy, and taiga villages. Buildings have treatment beds, a two-block stainless-steel and glass cabinet, and a supply chest.
 
@@ -89,7 +93,7 @@ Blaze Powder     Tetanized Wither Star Blaze Powder
 Netherite Block  Anvil                 Netherite Block
 ```
 
-At the table, combine **one End Crystal + one Rust + one netherite ingot** into one **Tetanized End Crystal**. Make four and place them in the ordinary dragon-respawn positions around the End exit portal. **All four must be tetanized**; mixed crystals summon an ordinary dragon. A special ritual also converts the ten pillar-top healing crystals. Their explosions can spread Tetanus only when the blast actually damages a creature.
+Empty slots preview the ingredients and result. Combine **one End Crystal + one Rust + one netherite ingot** into one **Tetanized End Crystal**. Make four and place them in the ordinary dragon-respawn positions around the End exit portal. **All four crystals must be live and tetanized.** Mixed crystals summon an ordinary dragon. A special ritual also converts the ten pillar-top healing crystals. Their explosions can spread Tetanus only when the blast actually damages a creature.
 
 The **Tetanized Ender Dragon** has **1,100 health**, a rust-and-purple boss bar, and attacks that spread Tetanus. A close pass has a **15%** chance to grab a nearby Survival player in the open. The dragon carries them in its mouth, lifts them **ten blocks**, then drops them. A successful grab starts a **120-second cooldown**. The dragon plays at half volume and drops **twice the usual XP**, including **1,000 XP** on repeat fights with mob loot enabled. Orbs land outside the exit fountain.
 
@@ -117,7 +121,7 @@ Press **L** by default and select **Rust & Ruin**. The tab appears after you joi
 | **Hands Off** | Wear Protective Gloves and have them successfully prevent a Tetanus exposure. |
 | **Not Today, maybe tomorrow** | Raise a shield with Tetanus Protection and block a Tetanus-inflicting attack. |
 | **A Dose of Common Sense** | Drink Tetanus Antitoxin while Tetanus or Lockjaw Sonata is active. An early cure counts. |
-| **Special Delivery** | Sneak and right-click a medic, complete both case objectives, and report back if the final step was fieldwork. |
+| **Special Delivery** | Choose a case at a Clinic Notice Board or sneak and right-click a medic. Complete both objectives and report back if the final step was fieldwork. |
 | **Why did I do that?** | Throw a Rusted Nail upward and die to that same nail when it comes back down. |
 | **Forged in Infection** | Take a Tetanized End Crystal from the Tetanus Wither Forging Table. |
 | **Tetanus, Again?** | Be in the End within 256 horizontal blocks of the center portal when four Tetanized End Crystals summon the dragon. |
@@ -132,6 +136,6 @@ See every milestone and its unlock steps in the [complete advancement guide](htt
 
 Install on **both client and server**. **JEI and REI are optional alternatives**, with crafting, cooking, brewing, rusting, coating, arrow smithing, prescription writing, and crystal-forging displays. Install your chosen viewer's dependencies too. Rust & Ruin itself requires no additional mod beyond Fabric API.
 
-The reusable **Field Guide** explains recipes, diseases, and progression in-game. Server owners can configure mutation rates, disease duration, prevention, rust timing, sound volume, and other behavior.
+The reusable **Field Guide** explains recipes, diseases, and progression in-game. Scroll or use Page Up and Page Down to read. Home and End jump to the start or end of a chapter. Server owners can configure mutation rates, disease duration, prevention, rust timing, sound volume, and other behavior.
 
 [Source code and recipe guide](https://github.com/vipgabe09267/rust-and-ruin) | [Modrinth downloads](https://modrinth.com/mod/rust-ruin)

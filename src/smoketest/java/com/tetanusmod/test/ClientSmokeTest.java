@@ -32,6 +32,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
     private GraphicalGloveAudit graphicalGloves;
     private GraphicalGloveInventoryAudit gloveInventory;
     private GraphicalFieldGuideAudit fieldGuide;
+    private GraphicalCompactAudit compact;
     private GraphicalTrapRegressionAudit trapRegression;
     private GraphicalCombatRegressionAudit combatRegression;
     private GraphicalCampDiscoveryAudit campDiscovery;
@@ -192,6 +193,12 @@ public final class ClientSmokeTest implements ClientModInitializer {
                         finish(client, "PASS: Field Guide item use, chapter buttons, wheel and keyboard paging, minimum viewport and Unicode layout");
                         return;
                     }
+                    if (focus.equals("compact-ui")) {
+                        if (compact == null) compact = new GraphicalCompactAudit();
+                        if (!compact.tick(client)) return;
+                        finish(client, "PASS: 320x240 inventory tooltips, both fonts, short brush and keyboard notice board selection");
+                        return;
+                    }
                     if(focus.equals("glove-inventory")){
                         if(gloveInventory==null)gloveInventory=new GraphicalGloveInventoryAudit();
                         if(!gloveInventory.tick(client))return;
@@ -230,6 +237,16 @@ public final class ClientSmokeTest implements ClientModInitializer {
                     }
                     if(freshTicks==40){screenshot(client,"fresh-survival-advancements");client.setScreen(null);freshFinished=true;}
                     return;
+                }
+                // Earn the advancement criteria while the new player still has only the root.
+                // Baseline combat, crafting and acquisition deliberately earn several of them.
+                if (focus.isEmpty() && graphicalPhase == 0) {
+                    if (graphicalAdvancements == null) {
+                        graphicalAdvancements = new GraphicalAdvancementAudit();
+                        graphicalAdvancements.start(client);
+                    }
+                    if (!graphicalAdvancements.tick(client)) return;
+                    graphicalPhase = 1;
                 }
                 if(!prepared){prepared=true;onServer(client,()->prepare(client));}
                 if(!serverReady)return;
@@ -487,7 +504,11 @@ public final class ClientSmokeTest implements ClientModInitializer {
                     var root=server.getAdvancementLoader().get(TetanusMod.id("root"));
                     if(!player.getAdvancementTracker().getProgress(root).isDone())throw new IllegalStateException("Fresh Survival root never unlocks without iron or disease");
                     var iron=server.getAdvancementLoader().get(TetanusMod.id("iron_has_a_darker_side"));
-                    if(player.getAdvancementTracker().getProgress(iron).isDone())throw new IllegalStateException("Iron advancement unlocked without obtaining iron");
+                    // The full journey has picked up iron. The standalone baseline still has not.
+                    boolean earnedIron = player.getAdvancementTracker().getProgress(iron).isDone();
+                    if (earnedIron != focus.isEmpty()) throw new IllegalStateException(earnedIron
+                            ? "Iron advancement unlocked without obtaining iron"
+                            : "Iron advancement was lost after the fresh-player journey");
                 });
                 if(rabiesPrepared&&worldTicks==recipesAt+775){
                     var manager=client.player.networkHandler.getAdvancementHandler();var root=manager.getManager().get(TetanusMod.id("root"));
@@ -523,6 +544,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
                     if(client.textRenderer.getWidth(heading)>164)throw new IllegalStateException("Attending title clips the native trade pane");
                     var view=(com.tetanusmod.client.MedicTradeScreen.View)screen;
                     if(view.rustruin$firstOffer()!=0)throw new IllegalStateException("New trade menu did not begin at first offer");
+                    screenshot(client,"medic-attending-first");
                     screen.mouseScrolled(screen.width/2.0,screen.height/2.0,-1);
                     if(view.rustruin$firstOffer()!=1)throw new IllegalStateException("Native medic trade list does not scroll");
                     screen.mouseScrolled(screen.width/2.0,screen.height/2.0,1);
@@ -530,6 +552,12 @@ public final class ClientSmokeTest implements ClientModInitializer {
                     int left=(screen.width-276)/2,top=(screen.height-166)/2;
                     screen.mouseClicked(left+95,top+20,0);screen.mouseDragged(left+95,top+139,0,0,119);screen.mouseReleased(left+95,top+139,0);
                     if(view.rustruin$firstOffer()!=1)throw new IllegalStateException("Medic trade scrollbar cannot be dragged");
+                }
+                // The framebuffer still contains the first page during the input tick.
+                if(rabiesPrepared&&worldTicks==recipesAt+870){
+                    if(!(client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.MerchantScreen screen)
+                            ||((com.tetanusmod.client.MedicTradeScreen.View)screen).rustruin$firstOffer()!=1)
+                        throw new IllegalStateException("Medic trade list did not stay scrolled after rendering");
                     screenshot(client,"medic-attending-scrolled");
                 }
                 if(rabiesPrepared&&worldTicks==recipesAt+880)onServer(client,()->{
@@ -552,8 +580,6 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 }
                 if(rabiesPrepared&&worldTicks==recipesAt+960)onServer(client,()->client.getServer().getPlayerManager().getPlayerList().get(0).closeHandledScreen());
                 if(rabiesPrepared&&worldTicks>=recipesAt+1000){
-                    // The baseline intentionally earns criteria. A causal advancement
-                    // journey belongs in its own fresh-player session, never a reset.
                     if(focus.equals("legacy-baseline")){
                         if(!auditFindings.isEmpty())throw new IllegalStateException(String.join("; ",auditFindings));
                         var report=new java.util.LinkedHashMap<String,Object>();
@@ -565,22 +591,18 @@ public final class ClientSmokeTest implements ClientModInitializer {
                         java.nio.file.Files.writeString(client.runDirectory.toPath().resolve("graphical-baseline-"+viewer()+".json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report));
                         finish(client,"PASS: isolated broad graphical baseline; render layers, HUD/hearts, potion tooltips, gloves, cabinet, lockjaw gesture, themed medics, scrolling/discounts/stock and fresh advancement tab");return;
                     }
-                    if(graphicalPhase==0){graphicalCrafting=new GraphicalCraftingAudit();graphicalCrafting.start(client);graphicalPhase=1;}
-                    if(graphicalPhase==1){
-                        if(!graphicalCrafting.tick(client))return;
-                        graphicalAcquisition=new GraphicalAcquisitionAudit();graphicalAcquisition.start(client);graphicalPhase=2;
-                    }
+                    if(graphicalPhase==1){graphicalCrafting=new GraphicalCraftingAudit();graphicalCrafting.start(client);graphicalPhase=2;}
                     if(graphicalPhase==2){
-                        if(!graphicalAcquisition.tick(client))return;
-                        graphicalAdvancements=new GraphicalAdvancementAudit();graphicalAdvancements.start(client);graphicalPhase=3;
+                        if(!graphicalCrafting.tick(client))return;
+                        graphicalAcquisition=new GraphicalAcquisitionAudit();graphicalAcquisition.start(client);graphicalPhase=3;
                     }
                     if(graphicalPhase==3){
-                        if(!graphicalAdvancements.tick(client))return;
+                        if(!graphicalAcquisition.tick(client))return;
                         graphicalDespawn=new GraphicalDespawnAudit();graphicalDespawn.start(client);graphicalPhase=4;
                     }
                     if(graphicalPhase==4&&!graphicalDespawn.tick(client))return;
                     if(!auditFindings.isEmpty())throw new IllegalStateException(String.join("; ",auditFindings));
-                    finish(client,"PASS: "+(plain?"Plain client without recipe viewers; native recipes":rei?"REI Rusting (9), crafting/brewing":"JEI Rusting (9), crafting/brewing")+", 78 skins, 12 potion tooltips, Rabies HUD/tab and 22 rabid skins, creative item coverage/glove synchronization, Lockjaw/hearts/beacon/advancements; vaccine sync, dedicated glove slot, 10 guide chapters, veterinary kit recipe, nine coating displays, workshop, species egg tab, two-block cabinet, first/third-person gloves, failed Lockjaw gesture, cave tent and seven medic uniforms; glove breakage with open container and intact shield; fresh uninfected Survival advancement tab, Nurse and Attending trades, native wheel/drag scrollbar, Hero discount and scarce field medicine; all29 recipes crafted/cooked/smithed through native graphical menus, all15 potion forms brewed through native graphical menus, all28 active advancements earned by the connected player and visually verified; native automatic hostile despawn while entity ticking, with named and livestock controls retained");
+                    finish(client,"PASS: "+(plain?"Plain client without recipe viewers; native recipes":rei?"REI Rusting (9), crafting/brewing":"JEI Rusting (9), crafting/brewing")+", 78 skins, 12 potion tooltips, Rabies HUD/tab and 22 rabid skins, creative item coverage/glove synchronization, Lockjaw/hearts/beacon/advancements; vaccine sync, dedicated glove slot, 10 guide chapters, veterinary kit recipe, nine coating displays, workshop, species egg tab, two-block cabinet, first/third-person gloves, failed Lockjaw gesture, cave tent and seven medic uniforms; glove breakage with open container and intact shield; fresh uninfected Survival advancement tab, Nurse and Attending trades, native wheel/drag scrollbar, Hero discount and scarce field medicine; ordinary crafting, cooking, smithing, all 15 potion forms, nine weathering and cleaning pairs, 28 base advancements earned by the connected player and visually verified (dragon objectives tested separately); native automatic hostile despawn while entity ticking, with named and livestock controls retained");
                 }
             }catch(Throwable failure){client.options.useKey.setPressed(false);org.slf4j.LoggerFactory.getLogger("tetanusmod").error("Graphical release validation failed",failure);finish(client,"FAIL: "+failure);}
         });
