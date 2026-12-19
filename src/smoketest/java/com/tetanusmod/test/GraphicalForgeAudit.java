@@ -53,6 +53,9 @@ public final class GraphicalForgeAudit {
             case 1->{if(readyBlock(client)&&++stable>=30){shot(client,"station");open(client);next(2);}}
             case 2->{
                 if(!(client.player.currentScreenHandler instanceof WitherForgingScreenHandler menu)||phaseTicks<20)return false;
+                require(menu.slots.subList(0, 4).stream().noneMatch(net.minecraft.screen.slot.Slot::hasStack),
+                        "Opening the forge filled its real recipe slots");
+                shot(client, "empty-ingredient-previews");
                 fill(client,menu);next(3);
             }
             case 3->{

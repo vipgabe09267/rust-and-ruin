@@ -61,6 +61,21 @@ public class ProgressionExpansionGameTests implements FabricGameTest {
         var nbt=player.writeNbt(new NbtCompound());nbt.remove("RustRuinGloves");var copy=ctx.createMockSurvivalPlayer();copy.readNbt(nbt);
         ctx.assertTrue(copy.getOffHandStack().isEmpty()&&GloveInventory.equipped(copy).isOf(ModItems.PROTECTIVE_GLOVES)&&GloveInventory.equipped(copy).getDamage()==19,"Old glove save did not migrate safely");ctx.complete();
     }
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void savingAnEmptyGloveSlotPreservesOffhandGloves(TestContext ctx) {
+        var player = ctx.createMockSurvivalPlayer();
+        var offhand = new ItemStack(ModItems.PROTECTIVE_GLOVES);
+        offhand.setDamage(27);
+        offhand.setCustomName(net.minecraft.text.Text.literal("Spare gloves"));
+        player.setStackInHand(Hand.OFF_HAND, offhand);
+        var saved = player.writeNbt(new NbtCompound());
+        var loaded = ctx.createMockSurvivalPlayer();
+        loaded.readNbt(saved);
+        ctx.assertTrue(GloveInventory.equipped(loaded).isEmpty(), "Reload equipped a spare pair from the offhand");
+        ctx.assertTrue(ItemStack.areEqual(loaded.getOffHandStack(), offhand), "Reload changed the spare pair");
+        ctx.complete();
+    }
+
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void gloveDeathDropsExactlyOnceAndKeepInventoryCopies(TestContext ctx){
         var player=ctx.createMockCreativeServerPlayerInWorld();player.changeGameMode(GameMode.SURVIVAL);player.getAbilities().creativeMode=false;player.getAbilities().invulnerable=false;player.setPosition(ctx.getAbsolute(new Vec3d(3,4,3)));((GloveInventory)player).rustruin$gloves().setStack(0,new ItemStack(ModItems.PROTECTIVE_GLOVES));
@@ -72,6 +87,45 @@ public class ProgressionExpansionGameTests implements FabricGameTest {
         var pos=new BlockPos(3,3,3);ctx.setBlockState(pos,ExpansionBlocks.RUSTED_BEAR_TRAP);var trap=(BearTrapBlockEntity)ctx.getBlockEntity(pos);var cow=ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3,3.5));float chance=TetanusMod.CONFIG.animalConversionChance;
         try{TetanusMod.CONFIG.animalConversionChance=0;ctx.assertTrue(trap.trigger(cow),"Open trap did not trigger");ctx.assertTrue(cow.getStatusEffect(StatusEffects.SLOWNESS).getAmplifier()==9&&cow.hasStatusEffect(TetanusMod.TETANUS)&&cow.getHealth()==7,"Rusty bear trap did not immobilize/damage/infect");cow.timeUntilRegen=0;ctx.assertFalse(trap.trigger(cow),"Closed trap triggered again");ctx.assertTrue(cow.getHealth()==7,"Closed trap repeated damage");ctx.assertTrue(trap.reset()&&!cow.hasStatusEffect(StatusEffects.SLOWNESS),"Reset did not release victim");ctx.assertFalse(trap.trigger(cow),"Reset recaptured the victim before its escape grace");for(int tick=0;tick<BearTrapBlockEntity.RESET_GRACE_TICKS;tick++)BearTrapBlockEntity.tick(ctx.getWorld(),trap.getPos(),trap.getCachedState(),trap);ctx.assertTrue(trap.trigger(cow),"Reset failed to rearm after its grace");}finally{TetanusMod.CONFIG.animalConversionChance=chance;}ctx.complete();
     }
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void resettingTrapPreservesSlownessFromOtherSources(TestContext ctx) {
+        var pos = new BlockPos(3, 3, 3);
+        for (int amplifier : new int[]{1, 9}) {
+            ctx.setBlockState(pos, Blocks.AIR);
+            ctx.setBlockState(pos, ExpansionBlocks.BEAR_TRAP);
+            var trap = (BearTrapBlockEntity) ctx.getBlockEntity(pos);
+            var target = ctx.spawnEntity(EntityType.COW, new Vec3d(3.5, 3, 3.5));
+            var existing = new StatusEffectInstance(StatusEffects.SLOWNESS, 60, amplifier, false, false, true);
+            target.addStatusEffect(existing);
+            var expected = existing.writeNbt(new NbtCompound());
+            ctx.assertTrue(trap.trigger(target) && trap.holds(target), "Trap did not restrain a slowed target");
+            trap.readNbt(trap.createNbt());
+            ctx.assertTrue(trap.reset() && !trap.holds(target), "Trap did not release a slowed target after reload");
+            var remaining = target.getStatusEffect(StatusEffects.SLOWNESS);
+            ctx.assertTrue(remaining != null && expected.equals(remaining.writeNbt(new NbtCompound())),
+                    "Reset erased or changed Slowness from outside the trap");
+            target.discard();
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void trapReleaseRestoresWeakerSlownessQueuedDuringCapture(TestContext ctx) {
+        var pos = new BlockPos(3, 3, 3);
+        ctx.setBlockState(pos, ExpansionBlocks.BEAR_TRAP);
+        var trap = (BearTrapBlockEntity) ctx.getBlockEntity(pos);
+        var target = ctx.spawnEntity(EntityType.COW, new Vec3d(3.5, 3, 3.5));
+        ctx.assertTrue(trap.trigger(target), "Trap did not start its own restraint effect");
+        var incoming = new StatusEffectInstance(StatusEffects.SLOWNESS, 300, 2, true, false, true);
+        var expected = incoming.writeNbt(new NbtCompound());
+        target.addStatusEffect(incoming);
+        ctx.assertTrue(trap.reset(), "Trap did not release");
+        var remaining = target.getStatusEffect(StatusEffects.SLOWNESS);
+        ctx.assertTrue(remaining != null && expected.equals(remaining.writeNbt(new NbtCompound())),
+                "Trap erased or changed the potion queued during capture");
+        ctx.complete();
+    }
+
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void resetToolCostsDurabilityAndAwardsAdvancement(TestContext ctx){
         var pos=new BlockPos(3,3,3);ctx.setBlockState(pos,ExpansionBlocks.BEAR_TRAP);var trap=(BearTrapBlockEntity)ctx.getBlockEntity(pos);trap.trigger(ctx.spawnEntity(EntityType.COW,new Vec3d(3.5,3,3.5)));

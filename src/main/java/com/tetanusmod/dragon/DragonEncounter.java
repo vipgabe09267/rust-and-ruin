@@ -105,16 +105,33 @@ public final class DragonEncounter {
         return state.rewardSpot;
     }
 
-    /** Reward landing is outside the radius3 fountain, with real solid ground beneath it. */
-    public static Vec3d rewardPosition(ServerWorld world,BlockPos center){
-        for(int radius=7;radius<=15;radius++)for(var direction:Direction.Type.HORIZONTAL){
-            int x=center.getX()+direction.getOffsetX()*radius,z=center.getZ()+direction.getOffsetZ()*radius;
-            int y=world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x,z);
-            var floor=new BlockPos(x,y-1,z);
-            if (hasRewardSupport(world, floor.up())) return new Vec3d(x + .5, y + .25, z + .5);
+    /** Find solid ground outside the exit fountain. */
+    public static Vec3d rewardPosition(ServerWorld world, BlockPos center) {
+        for (int radius = 7; radius <= 15; radius++) {
+            for (Direction direction : Direction.Type.HORIZONTAL) {
+                Vec3d landing = rewardLanding(world, center.offset(direction, radius));
+                if (landing != null) return landing;
+            }
         }
-        // Flat void fixtures have no island. Still stay outside the fountain column.
+        // An excavated island or a narrow bridge may have no land on the four axes.
+        for (int radius = 7; radius <= 15; radius++) {
+            for (Direction direction : Direction.Type.HORIZONTAL) {
+                BlockPos edge = center.offset(direction, radius);
+                for (int offset = 1 - radius; offset <= radius; offset++) {
+                    if (offset == 0) continue;
+                    Vec3d landing = rewardLanding(world, edge.offset(direction.rotateYClockwise(), offset));
+                    if (landing != null) return landing;
+                }
+            }
+        }
+        // Entirely empty columns can occur in custom void worlds.
         return new Vec3d(center.getX()+7.5,Math.max(world.getBottomY()+4,Math.min(world.getTopY()-4,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,center.getX()+7,center.getZ())+2)),center.getZ()+.5);
+    }
+
+    private static Vec3d rewardLanding(ServerWorld world, BlockPos column) {
+        if (!world.getWorldBorder().contains(column)) return null;
+        BlockPos spot = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
+        return hasRewardSupport(world, spot) ? Vec3d.ofBottomCenter(spot).add(0, 0.25, 0) : null;
     }
     private static boolean hasRewardSupport(ServerWorld world, BlockPos spot) {
         if (spot.getY() <= world.getBottomY() + 1 || spot.getY() >= world.getTopY() - 3

@@ -224,7 +224,7 @@ Use an **anvil**, not a chipped/damaged anvil, and a **Tetanized Wither Star**, 
 | Netherite Ingot | 1 |
 | Output | 1 Tetanized End Crystal |
 
-Inputs are consumed when the finished crystal is taken. Shift-click can forge several crystals if every ingredient and enough output space are present. Closing the table returns unused inputs. JEI and REI have a dedicated crystal-forging display.
+Empty slots preview the three ingredients and the result. Hover a preview to see its item name. Inputs are consumed when you take the finished crystal. Shift-click can forge several crystals when there are enough ingredients and room in your inventory. Closing the table returns unused inputs. JEI and REI also display the recipe.
 
 Defeat the ordinary dragon first. At the End exit portal, place a Tetanized End Crystal in each of the four normal dragon-respawn positions. **All four crystals must be special**: mixing ordinary and tetanized crystals produces an ordinary dragon. The native respawn consumes the crystals. Exploding a special crystal is not an alternative ritual.
 

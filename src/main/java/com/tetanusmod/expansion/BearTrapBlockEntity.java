@@ -24,7 +24,10 @@ import java.util.UUID;
 
 public final class BearTrapBlockEntity extends BlockEntity {
     public static final int RESET_GRACE_TICKS = 60;
+    private static final int RESTRAINT_DURATION = 100;
+    private static final int RESTRAINT_AMPLIFIER = 9;
     private UUID captured;
+    private boolean appliedSlowness;
     private double anchorX, anchorY, anchorZ;
     private int water, rain, rearmTicks;
 
@@ -40,7 +43,7 @@ public final class BearTrapBlockEntity extends BlockEntity {
         world.setBlockState(pos, getCachedState().with(BearTrapBlock.CLOSED, true), Block.NOTIFY_ALL);
         sync();
         target.damage(ModDamage.source(target, ModDamage.BEAR_TRAP), 3);
-        target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 100, 9));
+        applySlowness(target);
         if (((BearTrapBlock) getCachedState().getBlock()).rusty())
             Infection.at(world, Vec3d.ofCenter(pos), SoundCategory.BLOCKS, () -> Infection.expose(target, null));
         world.playSound(null, pos, SoundEvents.BLOCK_CHAIN_PLACE, SoundCategory.BLOCKS, 1, 0.6F);
@@ -62,10 +65,45 @@ public final class BearTrapBlockEntity extends BlockEntity {
         if (world != null && !world.isClient && captured != null && world instanceof ServerWorld server
                 && server.getEntity(captured) instanceof LivingEntity target) {
             var effect = target.getStatusEffect(StatusEffects.SLOWNESS);
-            if (effect != null && effect.getAmplifier() == 9 && !effect.isInfinite() && effect.getDuration() <= 100) target.removeStatusEffect(StatusEffects.SLOWNESS);
+            if (isTrapSlowness(effect)) {
+                // Keep a weaker effect that vanilla queued while the trap's effect was active.
+                NbtCompound data = effect.writeNbt(new NbtCompound());
+                NbtCompound hidden = data.getCompound("HiddenEffect");
+                while (hidden.contains("Duration") && hidden.getInt("Duration") == 0) {
+                    hidden = hidden.getCompound("HiddenEffect");
+                }
+                if (hidden.contains("Duration")) {
+                    hidden.putInt("Id", data.getInt("Id"));
+                    var remaining = StatusEffectInstance.fromNbt(hidden);
+                    if (remaining != null) target.setStatusEffect(remaining, null);
+                    else target.removeStatusEffect(StatusEffects.SLOWNESS);
+                } else target.removeStatusEffect(StatusEffects.SLOWNESS);
+            }
         }
         captured = null;
+        appliedSlowness = false;
         sync();
+    }
+
+    private boolean isTrapSlowness(StatusEffectInstance effect) {
+        return appliedSlowness && effect != null && effect.getAmplifier() == RESTRAINT_AMPLIFIER
+                && !effect.isInfinite() && effect.getDuration() <= RESTRAINT_DURATION;
+    }
+
+    private void applySlowness(LivingEntity target) {
+        var current = target.getStatusEffect(StatusEffects.SLOWNESS);
+        if (current != null && !isTrapSlowness(current)) {
+            if (appliedSlowness) {
+                appliedSlowness = false;
+                markDirty();
+            }
+            return;
+        }
+        target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, RESTRAINT_DURATION, RESTRAINT_AMPLIFIER));
+        if (!appliedSlowness) {
+            appliedSlowness = true;
+            markDirty();
+        }
     }
 
     private void restrain(ServerWorld server) {
@@ -84,7 +122,7 @@ public final class BearTrapBlockEntity extends BlockEntity {
                 player.networkHandler.requestTeleport(anchorX, anchorY, anchorZ, player.getYaw(), player.getPitch());
             else target.setPosition(anchorX, anchorY, anchorZ);
         }
-        if (world.getTime() % 20 == 0) target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 100, 9));
+        if (world.getTime() % 20 == 0) applySlowness(target);
     }
 
     private void sync() {
@@ -115,11 +153,14 @@ public final class BearTrapBlockEntity extends BlockEntity {
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);
         if (captured != null) { nbt.putUuid("Captured", captured); nbt.putDouble("AnchorX", anchorX); nbt.putDouble("AnchorY", anchorY); nbt.putDouble("AnchorZ", anchorZ); }
+        nbt.putBoolean("TrapSlowness", appliedSlowness);
         nbt.putInt("Water", water); nbt.putInt("Rain", rain); nbt.putInt("RearmTicks", rearmTicks);
     }
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
         captured = nbt.containsUuid("Captured") ? nbt.getUuid("Captured") : null;
+        // Older captures always applied Slowness X. New saves record its ownership.
+        appliedSlowness = captured != null && (!nbt.contains("TrapSlowness") || nbt.getBoolean("TrapSlowness"));
         anchorX = finiteAnchor(nbt, "AnchorX", pos.getX() + 0.5);
         anchorY = finiteAnchor(nbt, "AnchorY", pos.getY());
         anchorZ = finiteAnchor(nbt, "AnchorZ", pos.getZ() + 0.5);

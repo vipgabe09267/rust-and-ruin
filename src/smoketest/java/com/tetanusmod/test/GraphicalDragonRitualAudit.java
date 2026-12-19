@@ -54,7 +54,7 @@ public final class GraphicalDragonRitualAudit {
     private int oldFov;
     private boolean oldTooltips;
     private static final int REPEAT_XP = 1000;
-    private int finisherAttempts;
+    private int finisherAttempts, contributionPositionRetries;
     private record Sample(String animation,int dragonId,float health,float maximum,boolean permanent,int deathTicks,boolean removed,float contribution,int xp,int swords,int eggs,boolean rewardsReady,Vec3d camera){}
 
     public void start(MinecraftClient client){start(client,false);}
@@ -121,19 +121,30 @@ public final class GraphicalDragonRitualAudit {
             }
             case 6->{
                 if(pending!=null){if(!done())return false;sample=(Sample)pending.join();pending=null;}
-                if(!readyAttack(client)||phaseTicks<25)return false;
-                if(phaseTicks%24==0){attack(client);pending=server(client,p->scene.sample());next(7);}
+                boolean ready = readyAttack(client);
+                if (!ready && phaseTicks >= 90) {
+                    var entity = client.world.getEntityById(sample.dragonId());
+                    require(contributionPositionRetries++ < 3, "Could not reach the dragon's body: expected="
+                            + scene.camera + " player=" + client.player.getPos() + " hand=" + client.player.getMainHandStack()
+                            + " clientBody=" + (entity instanceof EnderDragonEntity d ? body(d).getPos() : "not tracked"));
+                    pending = server(client, p -> { scene.prepareAttack(false); return scene.sample(); });
+                    next(6);
+                    return false;
+                }
+                if (!ready || phaseTicks < 25) return false;
+                if (phaseTicks % 24 == 0) { attack(client); next(7); }
             }
             case 7->{
-                if(!done()||phaseTicks<12)return false;sample=(Sample)pending.join();pending=null;
+                if (pending == null && phaseTicks >= 12) pending = server(client, p -> scene.sample());
+                if(!done())return false;sample=(Sample)pending.join();pending=null;
                 require(sample.health()>0,"Contribution fixture accidentally killed the dragon before proof");
-                if(sample.contribution()<20){require(attackPackets<12,"Real graphical head attacks did not reach20accepted damage: "+sample);next(6);}
+                if(sample.contribution()<20){require(attackPackets<12,"Real graphical body attacks did not reach 20 points of accepted damage: "+sample);next(6);}
                 else{shot(client,"native-contribution-at-least20");evidence.put("ActualAcceptedDamage",sample.contribution());pending=server(client,p->{scene.prepareAttack(true);return scene.sample();});next(8);}
             }
             case 8->{
                 if(pending!=null){if(!done())return false;sample=(Sample)pending.join();pending=null;}
                 if (phaseTicks >= 90 && !readyAttack(client)) {
-                    require(finisherAttempts++ < 3, "Could not get within reach of the live dragon's head");
+                    require(finisherAttempts++ < 3, "Could not get within reach of the live dragon's body");
                     pending=server(client,p->{scene.prepareAttack(true);return scene.sample();});next(8);
                     return false;
                 }
@@ -188,14 +199,34 @@ public final class GraphicalDragonRitualAudit {
         return false;
     }
     private boolean readyDragon(MinecraftClient client){if(!client.world.getRegistryKey().equals(World.END)||client.player.squaredDistanceTo(scene.camera)>.06)return false;var entity=client.world.getEntityById(sample.dragonId());if(!(entity instanceof EnderDragonEntity d)||d.getMaxHealth()!=sample.maximum())return false;look(client,d.getPos().add(0,2,0));return true;}
-    private boolean readyAttack(MinecraftClient client){if(!client.world.getRegistryKey().equals(World.END)||client.player.squaredDistanceTo(scene.camera)>.06||!client.player.getMainHandStack().isOf(Items.NETHERITE_SWORD))return false;var entity=client.world.getEntityById(sample.dragonId());if(!(entity instanceof EnderDragonEntity d)||client.player.squaredDistanceTo(d.head)>24)return false;look(client,d.head.getBoundingBox().getCenter());return true;}
-    private void attack(MinecraftClient client){var d=(EnderDragonEntity)client.world.getEntityById(sample.dragonId());require(d!=null,"Client lost the real ritual dragon");client.interactionManager.attackEntity(client.player,d.head);client.player.swingHand(Hand.MAIN_HAND);attackPackets++;}
+    private boolean readyAttack(MinecraftClient client) {
+        if (!client.world.getRegistryKey().equals(World.END) || !client.player.getMainHandStack().isOf(Items.NETHERITE_SWORD)) return false;
+        var entity = client.world.getEntityById(sample.dragonId());
+        if (!(entity instanceof EnderDragonEntity dragon)) return false;
+        var target = body(dragon);
+        if (client.player.squaredDistanceTo(target) > 20.25) return false;
+        look(client, target.getBoundingBox().getCenter());
+        return true;
+    }
+    private static EnderDragonPart body(EnderDragonEntity dragon) {
+        for (var part : dragon.getBodyParts()) {
+            if (part.name.equals("body")) return part;
+        }
+        throw new IllegalStateException("Native dragon torso is missing");
+    }
+    private void attack(MinecraftClient client) {
+        var dragon = (EnderDragonEntity) client.world.getEntityById(sample.dragonId());
+        require(dragon != null, "Client lost the real ritual dragon");
+        client.interactionManager.attackEntity(client.player, body(dragon));
+        client.player.swingHand(Hand.MAIN_HAND);
+        attackPackets++;
+    }
     private static boolean readyAt(MinecraftClient client,Vec3d camera,BlockPos base){if(!client.world.getRegistryKey().equals(World.END)||client.player.squaredDistanceTo(camera)>.06)return false;look(client,Vec3d.ofCenter(base).add(0,.5,0));return client.crosshairTarget instanceof BlockHitResult hit&&hit.getBlockPos().equals(base);}
     private static void look(MinecraftClient client,Vec3d target){var delta=target.subtract(client.player.getEyePos());client.player.setYaw((float)(Math.toDegrees(Math.atan2(delta.z,delta.x))-90));client.player.setPitch((float)-Math.toDegrees(Math.atan2(delta.y,Math.hypot(delta.x,delta.z))));}
     @SuppressWarnings("unchecked") private static boolean clientDone(MinecraftClient client,String name){var manager=client.player.networkHandler.getAdvancementHandler();var advancement=manager.getManager().get(TetanusMod.id(name));if(advancement==null)return false;try{var field=ClientAdvancementManager.class.getDeclaredField("advancementProgresses");field.setAccessible(true);var progress=((Map<Advancement,AdvancementProgress>)field.get(manager)).get(advancement);return progress!=null&&progress.isDone();}catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}}
     private static void verifySword(ItemStack sword){var modifiers=sword.getAttributeModifiers(EquipmentSlot.MAINHAND);double damage=1+modifiers.get(EntityAttributes.GENERIC_ATTACK_DAMAGE).stream().mapToDouble(m->m.getValue()).sum(),speed=4+modifiers.get(EntityAttributes.GENERIC_ATTACK_SPEED).stream().mapToDouble(m->m.getValue()).sum();require(Math.abs(damage-12)<.0001&&Math.abs(speed-2.3)<.0001&&sword.getMaxDamage()==4062&&EnchantmentHelper.getLevel(ModItems.TETANUS_ENCHANTMENT,sword)==2,"Earned sword stats/enchantment mismatch");}
     private void restore(MinecraftClient client){if(restoring)return;restoring=true;client.options.useKey.setPressed(false);client.options.attackKey.setPressed(false);client.setScreen(null);client.options.setPerspective(oldPerspective);client.options.getFov().setValue(oldFov);client.options.advancedItemTooltips=oldTooltips;if(scene!=null&&client.getServer()!=null)pending=server(client,p->{scene.restore();return null;});else pending=CompletableFuture.completedFuture(null);}
-    private void write(MinecraftClient client){evidence.put("Result","PASS");evidence.put("ActualGraphicalClient",true);evidence.put("CanonicalEndFight",true);evidence.put("NativeFullHealthVerified",1100);evidence.put("NativeGrabChance",DragonEncounter.GRAB_CHANCE);evidence.put("IntendedMouthLiftBlocks",10);evidence.put("GrabMeasurement","Actual passenger position on every native server tick, measured from the successful-grab mouth height");evidence.put("CreativeStyleSurvivalInvulnerableFixture",true);evidence.put("CameraFlightFixture",true);evidence.put("CameraFlightDisabledForActualGrabAndFall",true);evidence.put("ContributionWeaponFixture","Vanilla netherite sword with SharpnessV; actual client head-attack packets");evidence.put("FinisherHealthReducedToOne",true);evidence.put("NotBalancePlaythrough",true);evidence.put("NativePortalRituals",rituals);evidence.put("ActualClientAttackPackets",attackPackets);evidence.put("SwordDamage",12);evidence.put("SwordAttackSpeed",2.3);evidence.put("SwordDurability",4062);evidence.put("SwordPreEnchant","TetanusII");evidence.put("EarnedEggActuallyPlaced",true);evidence.put("DirectCriterionGrants",0);evidence.put("ProgressRevocations",0);evidence.put("RespawnStateTimerWrites",0);evidence.put("Fixture","Prior normal dragon defeated; canonical generated exit portal in a fresh disposable test End. Native pillar regeneration intentionally changes test-world terrain.");evidence.put("OriginalPlayerStateRestored",scene.restored);evidence.put("Screenshots",screenshots);try{Files.writeString(client.runDirectory.toPath().resolve("graphical-dragon-ritual-"+viewer+".json"),new GsonBuilder().setPrettyPrinting().create().toJson(evidence));}catch(Exception failure){throw new IllegalStateException("Cannot save graphical dragon evidence",failure);}}
+    private void write(MinecraftClient client){evidence.put("Result","PASS");evidence.put("ActualGraphicalClient",true);evidence.put("CanonicalEndFight",true);evidence.put("NativeFullHealthVerified",1100);evidence.put("NativeGrabChance",DragonEncounter.GRAB_CHANCE);evidence.put("IntendedMouthLiftBlocks",10);evidence.put("GrabMeasurement","Actual passenger position on every native server tick, measured from the successful-grab mouth height");evidence.put("CreativeStyleSurvivalInvulnerableFixture",true);evidence.put("CameraFlightFixture",true);evidence.put("CameraFlightDisabledForActualGrabAndFall",true);evidence.put("ContributionWeaponFixture","Vanilla netherite sword with Sharpness V and actual multipart body-attack packets");evidence.put("FinisherHealthReducedToOne",true);evidence.put("NotBalancePlaythrough",true);evidence.put("NativePortalRituals",rituals);evidence.put("ActualClientAttackPackets",attackPackets);evidence.put("SwordDamage",12);evidence.put("SwordAttackSpeed",2.3);evidence.put("SwordDurability",4062);evidence.put("SwordPreEnchant","TetanusII");evidence.put("EarnedEggActuallyPlaced",true);evidence.put("DirectCriterionGrants",0);evidence.put("ProgressRevocations",0);evidence.put("RespawnStateTimerWrites",0);evidence.put("Fixture","Prior normal dragon defeated; canonical generated exit portal in a fresh disposable test End. Native pillar regeneration intentionally changes test-world terrain.");evidence.put("OriginalPlayerStateRestored",scene.restored);evidence.put("Screenshots",screenshots);try{Files.writeString(client.runDirectory.toPath().resolve("graphical-dragon-ritual-"+viewer+".json"),new GsonBuilder().setPrettyPrinting().create().toJson(evidence));}catch(Exception failure){throw new IllegalStateException("Cannot save graphical dragon evidence",failure);}}
     private void shot(MinecraftClient client,String view){String name="rust-and-ruin-"+viewer+"-dragon-"+view+".png";ScreenshotRecorder.saveScreenshot(client.runDirectory,name,client.getFramebuffer(),text->{});screenshots.add(Map.of("View",view,"Screenshot",name,"NativeScreen",client.currentScreen==null?"HUD":client.currentScreen.getClass().getName()));org.slf4j.LoggerFactory.getLogger("tetanusmod").info("GRAPHICAL_DRAGON_VIEW {}",view);}
     private static void point(MinecraftClient client,int x,int y){double rx=x*(double)client.getWindow().getWidth()/client.getWindow().getScaledWidth(),ry=y*(double)client.getWindow().getHeight()/client.getWindow().getScaledHeight();org.lwjgl.glfw.GLFW.glfwSetCursorPos(client.getWindow().getHandle(),rx,ry);try{var method=net.minecraft.client.Mouse.class.getDeclaredMethod("onCursorPos",long.class,double.class,double.class);method.setAccessible(true);method.invoke(client.mouse,client.getWindow().getHandle(),rx,ry);}catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}}
     private boolean done(){return pending!=null&&pending.isDone();}
@@ -285,7 +316,9 @@ public final class GraphicalDragonRitualAudit {
             require(dragon != null && !dragon.isRemoved(), "Ritual dragon disappeared before native combat");
             cameraFlight();
             dragon.getPhaseManager().setPhase(PhaseType.HOVER);
-            dragon.setAiDisabled(true);
+            // Re-selecting an active phase is a no-op. Start this hover at the post-carry position.
+            dragon.getPhaseManager().getCurrent().beginPhase();
+            dragon.setVelocity(Vec3d.ZERO);
             dragon.timeUntilRegen = 0;
             if (finish) {
                 // The ritual already verified the ten pillar crystals. Remove their healing from the one-health fixture.
@@ -294,8 +327,9 @@ public final class GraphicalDragonRitualAudit {
                 }
                 dragon.setHealth(1);
             }
-            camera = dragon.head.getPos().add(0, 0, 2.5);
-            require(camera.y > 80, "Native dragon head was never positioned before combat");
+            // The torso moves less than the head during hover interpolation on each side.
+            camera = body(dragon).getPos().add(0, 0.15, 3.25);
+            require(camera.y > 80, "Native dragon body was never positioned before combat");
             player.teleport(end, camera.x, camera.y, camera.z, 180, 0);
             player.setVelocity(Vec3d.ZERO);
             player.getInventory().clear();
@@ -303,6 +337,7 @@ public final class GraphicalDragonRitualAudit {
             sword.addEnchantment(Enchantments.SHARPNESS, 5);
             player.getInventory().setStack(0, sword);
             player.getInventory().selectedSlot = 0;
+            player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket(0));
             player.currentScreenHandler.sendContentUpdates();
         }
         void deathCamera(){cameraFlight();DragonVictoryAudioProbe.reset();camera=DragonEncounter.rewardPosition(end,dragon.getFightOrigin()).add(0,3,18);player.teleport(end,camera.x,camera.y,camera.z,180,-60);player.setVelocity(Vec3d.ZERO);}

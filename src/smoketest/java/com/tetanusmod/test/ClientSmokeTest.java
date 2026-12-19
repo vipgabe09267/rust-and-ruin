@@ -31,6 +31,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
     private GraphicalDespawnAudit graphicalDespawn;
     private GraphicalGloveAudit graphicalGloves;
     private GraphicalGloveInventoryAudit gloveInventory;
+    private GraphicalFieldGuideAudit fieldGuide;
     private GraphicalTrapRegressionAudit trapRegression;
     private GraphicalCombatRegressionAudit combatRegression;
     private GraphicalCampDiscoveryAudit campDiscovery;
@@ -184,6 +185,12 @@ public final class ClientSmokeTest implements ClientModInitializer {
                         if(clinicFacing==null){clinicFacing=new GraphicalClinicFacingAudit();clinicFacing.start(client);}
                         if(!clinicFacing.tick(client))return;
                         finish(client,"PASS: focused graphical profile=clinic; five native biome clinic templates and both cabinet halves face their interior aisles");return;
+                    }
+                    if (focus.equals("field-guide")) {
+                        if (fieldGuide == null) fieldGuide = new GraphicalFieldGuideAudit(client);
+                        if (!fieldGuide.tick(client)) return;
+                        finish(client, "PASS: Field Guide item use, chapter buttons, wheel and keyboard paging, minimum viewport and Unicode layout");
+                        return;
                     }
                     if(focus.equals("glove-inventory")){
                         if(gloveInventory==null)gloveInventory=new GraphicalGloveInventoryAudit();

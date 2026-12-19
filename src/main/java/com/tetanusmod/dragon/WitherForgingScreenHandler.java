@@ -27,7 +27,9 @@ public final class WitherForgingScreenHandler extends ScreenHandler {
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new Slot(inventory,col+row*9+9,8+col*18,84+row*18));
         for(int col=0;col<9;col++)addSlot(new Slot(inventory,col,8+col*18,142));
     }
-    public static boolean allowed(int slot,ItemStack stack){return switch(slot){case 0->stack.isOf(Items.END_CRYSTAL);case 1->stack.isOf(com.tetanusmod.registry.ModItems.RUST);case 2->stack.isOf(Items.NETHERITE_INGOT);default->false;};}
+    public static boolean allowed(int slot, ItemStack stack) {
+        return slot >= 0 && slot < 3 && stack.isOf(CrystalForgingRecipe.requiredInput(slot));
+    }
     private boolean valid(){return player.getWorld().getRecipeManager().getFirstMatch(DragonContent.RECIPE_TYPE,input,player.getWorld()).isPresent();}
     @Override public void onContentChanged(Inventory inventory){if(player==null||player.getWorld().isClient)return;output.setStack(0,valid()?new ItemStack(DragonContent.CRYSTAL):ItemStack.EMPTY);sendContentUpdates();}
     @Override public boolean canUse(PlayerEntity player){return player==this.player&&!player.isSpectator()&&canUse(context,player,DragonContent.FORGE);}

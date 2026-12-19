@@ -22,7 +22,7 @@ Nails deal one heart per throw; rebar deals half a heart on a fully charged unar
 
 Dropped supported metal rusts after **five consecutive seconds touching water** or **fifteen seconds in exposed rain**. Conversion preserves item names, damage, enchantments, and stack counts. Each wire-brushed item has a 65% chance to return one Rust, rolled separately for every item in a stack. Place collected Rust on floors or walls, or use it in recipes. Existing rusty iron tools retain their IDs and behavior, but are retired from new rusting and the Creative tab in favor of the spear.
 
-Caltrops and barbed wire damage creatures that step through them. **Bear Traps** close after one activation, holding the victim in place with Slowness X; use a **Trap Reset Tool** to release it, with three seconds to move clear before rearming. Rusty traps spread Tetanus. Traps play infection sounds at their position.
+Caltrops and barbed wire damage creatures that step through them. **Bear Traps** close after one activation, holding the victim in place. Use a **Trap Reset Tool** to release it and get three seconds to move clear. Resetting the trap preserves Slowness the victim already had. Rusty traps spread Tetanus. Traps play infection sounds at their position.
 
 **Tetanus TNT** uses one TNT at the center of a 3×3 crafting grid, four Rust in the corners, and four gunpowder on the sides. Its explosion has twice the power of regular TNT, plays **Tetanus. Nice One!**, and leaves a cosmetic rust cloud for 5–15 seconds.
 
@@ -43,7 +43,7 @@ The Tetanus Vaccine grants twenty minutes of 80% prevention. Gloves halve rusty-
 
 **Tetanus Protection** is shield-only: a held enchanted shield adds 65% prevention against Tetanus I or 40% against II. Blocking the attack still prevents its normal damage. **Rabies Vaccine** provides twenty minutes of 90% prevention and is craftable or sold by medics. Vaccines prevent new infections; they do not cure existing ones. Milk clears beneficial vaccine effects.
 
-Craft the reusable **Field Guide** from a book, Rust, and a feather. Its ten scrollable chapters include the connected server's prevention settings.
+Craft the reusable **Field Guide** from a book, Rust, and a feather. Its ten chapters include the connected server's prevention settings. Use the mouse wheel or Page Up and Page Down to read, and Home or End to jump within a chapter.
 
 ## Creatures and village medics
 

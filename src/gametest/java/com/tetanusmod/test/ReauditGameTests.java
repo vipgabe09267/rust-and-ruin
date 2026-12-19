@@ -132,6 +132,35 @@ public class ReauditGameTests implements FabricGameTest {
             ctx.assertTrue(replacement.getMaxHealth()==14&&((ExpansionState)replacement).rustruin$getRabiesTicks()==450,"Non-death recreation reset Rabies capacity loss or minute timer");
         }finally{original.getServer().getPlayerManager().remove(original);original.discard();replacement.getServer().getPlayerManager().remove(replacement);replacement.discard();}ctx.complete();
     }
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void livingEndReturnKeepsModTreatmentDurations(TestContext ctx) {
+        var original = survivalPlayer(ctx);
+        var replacement = survivalPlayer(ctx);
+        var protections = java.util.List.of(
+                new StatusEffectInstance(TetanusMod.VACCINATED, 1400, 0, false, true, true),
+                new StatusEffectInstance(ExpansionEffects.RABIES_RESISTANCE, 2200, 0, true, false, true),
+                new StatusEffectInstance(ExpansionEffects.SPLINTED, 450, 0, false, false, true));
+        try {
+            Infection.applyDurationChecked(original, null, 6000, 0);
+            protections.forEach(original::addStatusEffect);
+            original.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 400));
+            replacement.copyFrom(original, true);
+            for (var effect : protections) {
+                var retained = replacement.getStatusEffect(effect.getEffectType());
+                ctx.assertTrue(retained != null && effect.writeNbt(new net.minecraft.nbt.NbtCompound())
+                                .equals(retained.writeNbt(new net.minecraft.nbt.NbtCompound())),
+                        "Living End return changed the treatment's duration or display flags: " + effect.getTranslationKey());
+            }
+            ctx.assertFalse(replacement.hasStatusEffect(StatusEffects.SPEED), "The mod changed vanilla effect handling");
+        } finally {
+            original.getServer().getPlayerManager().remove(original);
+            original.discard();
+            replacement.getServer().getPlayerManager().remove(replacement);
+            replacement.discard();
+        }
+        ctx.complete();
+    }
+
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void medicinesRecordNativeConsumptionStatistics(TestContext ctx){
         var player=survivalPlayer(ctx);

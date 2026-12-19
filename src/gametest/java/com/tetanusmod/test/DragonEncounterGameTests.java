@@ -87,6 +87,23 @@ public class DragonEncounterGameTests implements FabricGameTest {
         ctx.complete();
     }
 
+    @GameTest(templateName = SPACE, batchId = "dragon_revision")
+    public void dragonRewardsFindAnOffAxisLandingOverTheVoid(TestContext ctx) {
+        var end = ctx.getWorld().getServer().getWorld(World.END);
+        var center = new BlockPos(320, 82, 320);
+        var bridge = center.add(7, -1, -4);
+        var original = end.getBlockState(bridge);
+        try {
+            end.setBlockState(bridge, Blocks.END_STONE.getDefaultState());
+            var landing = DragonEncounter.rewardPosition(end, center);
+            ctx.assertTrue(BlockPos.ofFloored(landing).equals(bridge.up()),
+                    "Dragon rewards missed the only platform and landed over the void: " + landing);
+        } finally {
+            end.setBlockState(bridge, original);
+        }
+        ctx.complete();
+    }
+
     @GameTest(templateName=SPACE,batchId="dragon_revision")
     public void dragonWillNotGrabThroughCoverOrWithAiDisabled(TestContext ctx) {
         var at = ctx.getAbsolutePos(new BlockPos(8, 12, 8));

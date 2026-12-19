@@ -34,7 +34,7 @@ public final class GraphicalWitherPatchAudit {
     private Scene scene;
     private Sample sample;
     private CompletableFuture<?> pending;
-    private int phase,phaseTicks,ticks,stable,attackPackets;
+    private int phase,phaseTicks,ticks,stable,attackPackets,finisherRetries;
     private boolean started,complete,restoring,survival;
     private Perspective oldPerspective;
     private int oldFov;
@@ -47,7 +47,32 @@ public final class GraphicalWitherPatchAudit {
         case 2->{if(pending==null&&phaseTicks>=15)pending=server(client,p->{scene.findRitualBoss();scene.observe();return scene.sample();});if(!done())return false;sample=(Sample)pending.join();pending=null;require(sample.maximum()==650&&sample.invulnerability()>0,"Native guaranteed ritual did not create a650HPprotected special Wither");next(3);}
         case 3->{require(phaseTicks<800,"Native Wither failed its first visible wave: "+sample);if(client.player.squaredDistanceTo(scene.camera)>.06)return false;look(client,Vec3d.ofCenter(CENTER).add(0,1,0));if(pending==null&&phaseTicks%5==0)pending=server(client,p->scene.sample());if(done()){sample=(Sample)pending.join();pending=null;if(sample.minions()==2){require(sample.afterShield()>=190&&sample.afterShield()<=315,"First wave outside native10-15second post-shield window: "+sample);require(sample.hp().stream().allMatch(h->h==20),"Visible wave did not have20HPminions");require(!sample.creativeTargeted(),"Minions targeted the Creative observer");if(survival)require(sample.y().stream().allMatch(y->y<CENTER.getY()+6),"Flying boss hid Survival minions above the arena roof");next(4);}}}
         case 4->{require(phaseTicks<200,"Actual client did not receive both minion entities");if(sample.ids().stream().anyMatch(id->client.world.getEntityById(id)==null))return false;var visible=sample.ids().stream().map(client.world::getEntityById).min(Comparator.comparingDouble(client.player::squaredDistanceTo)).orElseThrow();look(client,visible.getBoundingBox().getCenter());if(phaseTicks<25)return false;shot(client,"native-first-wave");scenes.add(Map.of("Mode",survival?"Survival":"Creative","NativeRitual",true,"BossMaximum",sample.maximum(),"FirstWaveAfterShieldTicks",sample.afterShield(),"Minions",sample.minions(),"MinionMaximumHealth",sample.hp(),"MinionY",sample.y(),"CreativeTargeted",sample.creativeTargeted()));pending=server(client,p->{scene.prepareFinish();return scene.sample();});next(5);}
-        case 5->{if(pending!=null){if(!done())return false;sample=(Sample)pending.join();pending=null;}require(phaseTicks<200,"Actual client finishing camera/weapon did not synchronize");if(client.player.squaredDistanceTo(scene.camera)>.06||!client.player.getMainHandStack().isOf(Items.NETHERITE_SWORD)||phaseTicks<25)return false;var entity=client.world.getEntityById(sample.bossId());require(entity instanceof WitherEntity,"Client lost native Wither before finishing hit");look(client,entity.getBoundingBox().getCenter());shot(client,"native-finishing-hit");client.interactionManager.attackEntity(client.player,entity);client.player.swingHand(Hand.MAIN_HAND);attackPackets++;next(6);}
+        case 5 -> {
+            if (pending != null) {
+                if (!done()) return false;
+                sample = (Sample) pending.join();
+                pending = null;
+            }
+            var entity = client.world.getEntityById(sample.bossId());
+            boolean synced = entity instanceof WitherEntity && client.player.squaredDistanceTo(scene.camera) <= 0.06
+                    && client.player.squaredDistanceTo(entity) < 20.25
+                    && client.player.getMainHandStack().isOf(Items.NETHERITE_SWORD);
+            if (!synced && phaseTicks >= 120) {
+                require(finisherRetries++ < 2, "Finishing camera failed to synchronize: expected=" + scene.camera
+                        + " player=" + client.player.getPos() + " hand=" + client.player.getMainHandStack());
+                pending = server(client, p -> { scene.prepareFinish(); return scene.sample(); });
+                next(5);
+                return false;
+            }
+            if (!synced || phaseTicks < 25) return false;
+            look(client, entity.getBoundingBox().getCenter());
+            shot(client, "native-finishing-hit");
+            client.interactionManager.attackEntity(client.player, entity);
+            client.player.swingHand(Hand.MAIN_HAND);
+            attackPackets++;
+            finisherRetries = 0;
+            next(6);
+        }
         case 6->{require(phaseTicks<150,"Actual Wither finishing hit did not yield expected native loot: "+sample);if(pending==null&&phaseTicks%5==0)pending=server(client,p->scene.sample());if(done()){sample=(Sample)pending.join();pending=null;if(sample.dead()){require(sample.normalStars()==0&&sample.specialStars()==1&&sample.bookCount()==1&&sample.xp()==50&&sample.cleaned(),"Native variant death star/book/XP/cleanup mismatch: "+sample);shot(client,"native-special-star-only");scenes.add(Map.of("Mode",survival?"Survival":"Creative","OrdinaryStarDrops",sample.normalStars(),"SpecialStarDrops",sample.specialStars(),"EnchantedBooks",sample.bookCount(),"NativeExperience",sample.xp(),"MinionsRemovedOnBossDeath",sample.cleaned()));if(!survival){survival=true;pending=server(client,p->{scene.prepare(true);return null;});next(0);}else{restore(client);next(7);}}}}
         case 7->{if(pending!=null){if(!done())return false;pending.join();pending=null;}if(scene.restored&&phaseTicks>=25){write(client);complete=true;return true;}}
         default->throw new IllegalStateException("Unknown Wither graphical phase "+phase);
@@ -72,7 +97,38 @@ public final class GraphicalWitherPatchAudit {
         void findRitualBoss(){var found=world.getEntitiesByClass(WitherEntity.class,new Box(ritualCenter).expand(5),e->MobVariants.permanent(e));require(found.size()==1,"Actual final skull did not invoke the guaranteed native special ritual");boss=found.get(0);require(boss.getInvulnerableTimer()>0&&boss.getMaxHealth()==650,"Native ritual did not retain its charging phase and650HP");}
         void observe(){flight();camera=Vec3d.ofBottomCenter(CENTER).add(0,2,10);player.teleport(world,camera.x,camera.y,camera.z,180,10);player.setVelocity(Vec3d.ZERO);}
         Sample sample(){require(boss!=null,"No native ritual boss to inspect");if(shieldEnded<0&&boss.getInvulnerableTimer()==0)shieldEnded=world.getTime();var state=(WitherBossState)boss;var minions=new ArrayList<WitherMinionEntity>();for(var id:state.rustruin$minionLeases().keySet())if(world.getEntity(id) instanceof WitherMinionEntity m&&m.isAlive())minions.add(m);int normal=player.getInventory().count(Items.NETHER_STAR),special=player.getInventory().count(ModItems.TETANIZED_WITHER_STAR),books=0,xp=player.totalExperience-xpBaseline;for(var stack:player.getInventory().main)if(EnchantmentHelper.get(stack).getOrDefault(ModItems.TETANUS_ENCHANTMENT,0)>0&&stack.isOf(Items.ENCHANTED_BOOK))books+=stack.getCount();for(var item:world.getEntitiesByClass(ItemEntity.class,new Box(CENTER).expand(20),e->true)){var stack=item.getStack();if(stack.isOf(Items.NETHER_STAR))normal+=stack.getCount();if(stack.isOf(ModItems.TETANIZED_WITHER_STAR))special+=stack.getCount();if(stack.isOf(Items.ENCHANTED_BOOK)&&EnchantmentHelper.get(stack).getOrDefault(ModItems.TETANUS_ENCHANTMENT,0)>0)books+=stack.getCount();}for(var orb:world.getEntitiesByClass(ExperienceOrbEntity.class,new Box(CENTER).expand(20),e->true)){var nbt=orb.writeNbt(new NbtCompound());xp+=nbt.getShort("Value")*Math.max(1,nbt.getInt("Count"));}boolean cleaned=state.rustruin$minionLeases().isEmpty()&&world.getEntitiesByClass(WitherMinionEntity.class,new Box(CENTER).expand(20),m->boss.getUuid().equals(m.bossUuid())).isEmpty();return new Sample(boss.getId(),boss.getInvulnerableTimer(),boss.getHealth(),boss.getMaxHealth(),minions.size(),minions.stream().map(Entity::getId).toList(),minions.stream().map(LivingEntity::getMaxHealth).toList(),minions.stream().map(Entity::getY).toList(),minions.stream().anyMatch(m->m.getTarget() instanceof net.minecraft.entity.player.PlayerEntity p&&p.isCreative()),world.getTime()-started,shieldEnded<0?-1:world.getTime()-shieldEnded,normal,special,books,xp,boss.getHealth()<=0,cleaned);}
-        void prepareFinish(){require(boss!=null&&boss.getInvulnerableTimer()==0,"Finisher attempted while native spawn protection was active");flight();boss.setAiDisabled(true);boss.setNoGravity(true);boss.setHealth(1);camera=boss.getPos().add(0,.2,3.2);player.teleport(world,camera.x,camera.y,camera.z,180,0);player.getInventory().clear();player.getInventory().setStack(0,new ItemStack(Items.NETHERITE_SWORD));player.getInventory().selectedSlot=0;player.currentScreenHandler.sendContentUpdates();xpBaseline=player.totalExperience;}
+        void prepareFinish() {
+            require(boss != null && boss.getInvulnerableTimer() == 0, "Finisher attempted during spawn protection");
+            flight();
+            boss.setAiDisabled(true);
+            boss.setNoGravity(true);
+            boss.setVelocity(Vec3d.ZERO);
+            boss.setHealth(1);
+            camera = findFinishingCamera();
+            player.teleport(world, camera.x, camera.y, camera.z, 180, 0);
+            player.setVelocity(Vec3d.ZERO);
+            player.getInventory().clear();
+            player.getInventory().setStack(0, new ItemStack(Items.NETHERITE_SWORD));
+            player.getInventory().selectedSlot = 0;
+            player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket(0));
+            player.currentScreenHandler.sendContentUpdates();
+            xpBaseline = player.totalExperience;
+        }
+
+        private Vec3d findFinishingCamera() {
+            for (Direction side : Direction.Type.HORIZONTAL) {
+                for (double height : new double[]{0.2, 1.2, -1.0, 2.2}) {
+                    var point = boss.getPos().add(side.getOffsetX() * 2.8, height, side.getOffsetZ() * 2.8);
+                    var box = player.getBoundingBox().offset(point.subtract(player.getPos()));
+                    if (world.getBlockCollisions(player, box).iterator().hasNext()) continue;
+                    var target = boss.getBoundingBox().getCenter();
+                    var ray = new RaycastContext(point.add(0, player.getStandingEyeHeight(), 0), target,
+                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player);
+                    if (world.raycast(ray).getType() == net.minecraft.util.hit.HitResult.Type.MISS) return point;
+                }
+            }
+            throw new IllegalStateException("Wither fixture has no clear finishing position at " + boss.getPos());
+        }
         void restore(){if(restored)return;player.closeHandledScreen();clearEntities();for(var entry:blocks.entrySet())world.setBlockState(entry.getKey(),entry.getValue());world.getGameRules().get(GameRules.DO_MOB_GRIEFING).set(oldGriefing,world.getServer());world.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(oldSpawning,world.getServer());world.getGameRules().get(GameRules.DO_MOB_LOOT).set(oldLoot,world.getServer());player.teleport(world,oldPosition.x,oldPosition.y,oldPosition.z,oldYaw,oldPitch);player.changeGameMode(oldMode);player.setNoGravity(oldGravity);player.getAbilities().allowFlying=oldAllowFlying;player.getAbilities().flying=oldFlying;player.getAbilities().invulnerable=oldInvulnerable;player.sendAbilitiesUpdate();player.getInventory().readNbt(inventory.copy());player.getInventory().selectedSlot=selected;player.getHungerManager().readNbt(hunger.copy());player.clearStatusEffects();for(var effect:effects)player.addStatusEffect(new StatusEffectInstance(effect));player.setHealth(oldHealth);player.setExperienceLevel(oldLevel);player.setExperiencePoints(Math.round(oldProgress*player.getNextLevelExperience()));player.totalExperience=oldTotal;player.currentScreenHandler.sendContentUpdates();restored=true;}
     }
 }

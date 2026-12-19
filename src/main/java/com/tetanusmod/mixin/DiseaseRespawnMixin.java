@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The End return recreates a living player; that must not act as an unearned disease cure. */
+/** Carry Rust & Ruin effects and their remaining timers across the living End return. */
 @Mixin(ServerPlayerEntity.class)
 public abstract class DiseaseRespawnMixin {
     @Inject(method="copyFrom",at=@At("TAIL"))
@@ -18,7 +18,10 @@ public abstract class DiseaseRespawnMixin {
         if(!alive)return;
         var self=(ServerPlayerEntity)(Object)this;
         Infection.silently(()->{
-            for(var type:new StatusEffect[]{TetanusMod.TETANUS,TetanusMod.LOCKJAW,TetanusMod.SALMONELLA,ExpansionEffects.RABIES,ExpansionEffects.DISORIENTED}){
+            for (StatusEffect type : new StatusEffect[]{
+                    TetanusMod.TETANUS, TetanusMod.LOCKJAW, TetanusMod.SALMONELLA,
+                    ExpansionEffects.RABIES, ExpansionEffects.DISORIENTED,
+                    TetanusMod.VACCINATED, ExpansionEffects.RABIES_RESISTANCE, ExpansionEffects.SPLINTED}) {
                 var previous=old.getStatusEffect(type);
                 if(previous==null||previous.getDuration()==0)continue;
                 // Native NBT cloning also retains hidden weaker effects and particle/icon flags.

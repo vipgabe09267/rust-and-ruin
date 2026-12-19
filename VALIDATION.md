@@ -1,5 +1,13 @@
 # Rust & Ruin validation
 
+## Unreleased quality pass (December 19, 2026)
+
+- **447/447** native Minecraft GameTests passed on the final sources. **65/65** tests passed with the packaged JAR installed. The published beta reproduced the End-return treatment and off-axis reward failures.
+- Graphical runs passed with plain Fabric, JEI, and REI on local disposable saves. They checked the Field Guide at 320×240, workstation transactions, Creative and Survival glove equipment, and the beacon and 30 advancement nodes at four GUI scales.
+- The plain-client journey verified 35 recipe transactions. The dragon replays confirmed the mouth carry, drop, 1,000 XP, trophy pickup, and egg placement. The boss tests used scripted finishing positions and health after verifying the native rituals.
+- Normal-terrain client runs found five clinic variants and a cave camp, including their entrances, residents, and loot. The package audit found only the expected changes to ten existing entries.
+- The same JAR passed a 100-minute run on an isolated Fabric GameTest server. It completed 102 cycles across 121,235 game ticks, checking compressed player saves, forging, Wire Brush accounting, trap release, and vaccine expiration.
+
 ## 0.1.3-beta
 
 - **442/442** native Minecraft GameTests passed. **63/63** tests passed against the release JAR.

@@ -1,3 +1,12 @@
+# Unreleased
+
+- Keep spare Protective Gloves in the offhand after saving and reloading. Older saves still move equipped gloves into the dedicated slot.
+- Preserve remaining vaccine and Field Splint durations when returning from the End alive.
+- Preserve other Slowness effects when a bear trap releases its captive.
+- Find nearby bridges and platforms for dragon rewards when the main paths have no solid landing.
+- Preview ingredients and the result in the forging table's empty slots.
+- Add keyboard paging and a visible reading position to the Field Guide.
+
 # 0.1.3-beta
 
 - Wire-brushing rolls a 65% chance of one Rust per item, even when brushing a full stack of nails.

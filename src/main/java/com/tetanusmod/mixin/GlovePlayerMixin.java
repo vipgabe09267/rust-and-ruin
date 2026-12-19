@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
 public abstract class GlovePlayerMixin implements GloveInventory {
+    @Unique private static final String RUST_RUIN_GLOVE_TAG = "RustRuinGloves";
     @Unique private SimpleInventory rustruin$gloveInventory;
     @Unique private static final net.minecraft.entity.data.TrackedData<ItemStack> RUST_RUIN_GLOVES=
             net.minecraft.entity.data.DataTracker.registerData(PlayerEntity.class,net.minecraft.entity.data.TrackedDataHandlerRegistry.ITEM_STACK);
@@ -30,13 +31,14 @@ public abstract class GlovePlayerMixin implements GloveInventory {
         return rustruin$gloveInventory;
     }
     @Inject(method="writeCustomDataToNbt",at=@At("TAIL"))
-    private void save(NbtCompound nbt,CallbackInfo ci){nbt.put("RustRuinGloves",rustruin$gloves().getStack(0).writeNbt(new NbtCompound()));}
+    private void save(NbtCompound nbt,CallbackInfo ci){nbt.put(RUST_RUIN_GLOVE_TAG,rustruin$gloves().getStack(0).writeNbt(new NbtCompound()));}
     @Inject(method="readCustomDataFromNbt",at=@At("TAIL"))
     private void load(NbtCompound nbt,CallbackInfo ci){
         var self=(PlayerEntity)(Object)this;
-        var saved=ItemStack.fromNbt(nbt.getCompound("RustRuinGloves"));
+        var saved=ItemStack.fromNbt(nbt.getCompound(RUST_RUIN_GLOVE_TAG));
         rustruin$gloves().setStack(0,saved.isOf(ModItems.PROTECTIVE_GLOVES)?saved.copyWithCount(1):ItemStack.EMPTY);
-        if(rustruin$gloves().isEmpty()&&self.getOffHandStack().isOf(ModItems.PROTECTIVE_GLOVES)){
+        // Only saves from before the dedicated slot need the offhand migration.
+        if(!nbt.contains(RUST_RUIN_GLOVE_TAG)&&self.getOffHandStack().isOf(ModItems.PROTECTIVE_GLOVES)){
             rustruin$gloves().setStack(0,self.getOffHandStack());self.setStackInHand(Hand.OFF_HAND,ItemStack.EMPTY);
         }
     }
