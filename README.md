@@ -4,11 +4,11 @@
 
 Throw nails, set rusty traps, take cases from village medics and fight Tetanized bosses in **Minecraft 1.20.1**.
 
-[Download 0.1.4-beta](https://github.com/vipgabe09267/rust-and-ruin/releases/download/v0.1.4-beta/rust-and-ruin-0.1.4-beta.jar) · [Modrinth](https://modrinth.com/mod/rust-ruin) · [Recipes](docs/RECIPES.md) · [Advancements](docs/ADVANCEMENTS.md) · [Changelog](CHANGELOG.md)
+[Download 0.1.5-beta](https://github.com/vipgabe09267/rust-and-ruin/releases/download/v0.1.5-beta/rust-and-ruin-0.1.5-beta.jar) · [Modrinth](https://modrinth.com/mod/rust-ruin) · [Recipes](docs/RECIPES.md) · [Advancements](docs/ADVANCEMENTS.md) · [Changelog](CHANGELOG.md)
 
 ## Install
 
-Use **Java 17**, **Fabric Loader 0.16.14 or newer** and **Fabric API for Minecraft 1.20.1**. Put `rust-and-ruin-0.1.4-beta.jar` in the `mods` folder on both the client and server. Remove older copies first. JEI and REI are optional recipe viewers.
+Use **Java 17**, **Fabric Loader 0.16.14 or newer** and **Fabric API for Minecraft 1.20.1**. Put `rust-and-ruin-0.1.5-beta.jar` in the `mods` folder on both the client and server. Remove older copies first. JEI and REI are optional recipe viewers.
 
 ## Getting started
 
@@ -25,20 +25,30 @@ Caltrops and barbed wire hurt creatures on contact. Bear Traps snap shut once. U
 
 Craft **Tetanus TNT** with TNT in the center, Rust in the corners and gunpowder in the four remaining slots. It has twice the blast power of regular TNT and leaves a cosmetic rust cloud for 5–15 seconds.
 
-At a smithing table, leave the template slot empty and combine up to 64 arrows with one Rust. Tetanized Arrows cause one minute of Tetanus and consume ammunition even with Infinity. A Tetanus-enchanted bow or crossbow inflicts a full infection, extended by 25% with Tetanized Arrows. Tetanus II disorients targets and deals two points of nonlethal damage every ten seconds.
+At a smithing table, leave the template slot empty and combine up to 64 arrows with one Rust. Tetanized Arrows cause one minute of Tetanus and consume ammunition even with Infinity. A Tetanus-enchanted bow or crossbow inflicts a full infection, extended by 25% with Tetanized Arrows. Tetanus II adds a four-second dizzy spell and half a heart of nonlethal damage every 20 seconds. Disoriented mobs have a 25% chance to miss a melee attack.
 
 ## Disease and protection
 
 | Condition | Symptoms | Treatment |
 | --- | --- | --- |
-| Tetanus | Stiffness, spasms and rusty hearts for 5–10 minutes | Tetanus Antitoxin. A Field Splint eases spasms for 90 seconds. |
+| Tetanus | Progressive weakness, stiffness, spasms and rust-colored sparks for 5–10 minutes | Tetanus Antitoxin. A Field Splint eases spasms for 90 seconds. |
 | Lockjaw Sonata | Prevents eating during the final 2–4 minutes of Tetanus or for one minute from a potion | Tetanus Antitoxin |
 | Salmonella | Nausea, cosmetic vomiting, hunger loss and mild nonlethal damage | Milk or natural recovery |
 | Rabies | Loses one heart of maximum health per minute down to two hearts, then periodic nausea | Rabies Cure from a medic or death |
 
+Tetanus progresses in three equal stages. Armor still protects you against ordinary attacks, but wearing more of it makes walking harder. Taking it off relieves the extra slowdown. Antitoxin restores normal movement and melee strength.
+
+| Stage | Melee damage lost | Slowdown with no armor | Slowdown with 20 armor points | Default infection damage |
+| --- | --- | --- | --- | --- |
+| Early | 10% | 15% | 20% | None |
+| Middle | 20% | 25% | 35% | 1 heart every 20 seconds |
+| Late | 30% | 35% | 50% | 1½ hearts every 10 seconds |
+
+Infection damage bypasses armor. By default it leaves at least half a heart. Set `tetanusCanKill` to `true` to allow fatal infections. Set `periodicDamage` to `0` to disable the regular infection damage. A Field Splint eases spasms while the infection continues.
+
 Vaccines protect against new infections for twenty minutes. The Tetanus Vaccine offers 80% protection, rising to 90% against rusty contact with Protective Gloves. The Rabies Vaccine offers 90% protection. Milk removes vaccine effects and leaves Tetanus, Lockjaw and Rabies intact.
 
-Right-click to equip gloves or use the slot above the offhand slot. Gloves halve rusty-contact risk on their own, have 192 durability and support Unbreaking and Mending. A held shield with Tetanus Protection adds 65% prevention against Tetanus I or 40% against Tetanus II.
+Right-click to equip gloves or use the slot above the offhand in Survival. In Creative, the Inventory tab shows a glove badge while you’re wearing them. Open it to remove or replace the same pair. Gloves halve rusty-contact risk on their own, have 192 durability and support Unbreaking and Mending. A held shield with Tetanus Protection adds 65% prevention against Tetanus I or 40% against Tetanus II.
 
 For brewing, bottle cow manure and brew it with water for Nausea. Add Rust for Tetanus, Infected Meat for Salmonella or Rabid Meat for Rabies. Add a pufferfish to a Tetanus potion for Lockjaw Sonata. See the [crafting and brewing guide](docs/RECIPES.md) for the layouts and variants.
 
@@ -71,7 +81,7 @@ Look for salvage, worn weapons, rusty traps and occasional medicine in abandoned
 
 The Wither drops a Tetanized Wither Star and one Tetanus I or II book. Brush the star for a Nether Star, use it to craft a forging table or save it for a beacon upgrade.
 
-**Tetanized Beacon.** Build the pyramid entirely from Rusted Iron Blocks. An active beam grants Tetanus Resistance. Pay a netherite ingot to select an effect. A full pyramid supports Regeneration II or a level III primary effect. Each level IV selection also costs one Tetanized Wither Star.
+**Tetanized Beacon.** Build the pyramid entirely from Rusted Iron Blocks. An active beam grants Tetanus Resistance. Its effects reach **80, 120, 160, or 200 blocks** with one to four pyramid layers. Pay a netherite ingot to select an effect. A full pyramid supports Regeneration II or a level III primary effect. Each level IV selection also costs one Tetanized Wither Star.
 
 **Tetanized Ender Dragon.** At a Tetanus Wither Forging Table, combine an End Crystal, one Rust and a netherite ingot. Place four Tetanized End Crystals around the exit portal. Mixing in ordinary crystals respawns an ordinary dragon.
 
@@ -99,7 +109,7 @@ Operators with permission level 2 can use the following commands. The locate sho
 
 From the project root with JDK 17, run `.\gradlew.bat build` on Windows or `./gradlew build` on macOS or Linux.
 
-The installable JAR is **`build/libs/rust-and-ruin-0.1.4-beta.jar`**. The `-sources.jar` contains source code.
+The installable JAR is **`build/libs/rust-and-ruin-0.1.5-beta.jar`**. The `-sources.jar` contains source code.
 
 ```powershell
 .\gradlew.bat runGameTest

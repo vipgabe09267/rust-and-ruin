@@ -1,6 +1,8 @@
 package com.tetanusmod.test;
 
+import com.mojang.authlib.GameProfile;
 import com.tetanusmod.TetanusMod;
+import com.tetanusmod.expansion.CommandEffects;
 import com.tetanusmod.config.ModConfig;
 import com.tetanusmod.effect.*;
 import com.tetanusmod.entity.*;
@@ -8,6 +10,15 @@ import com.tetanusmod.registry.*;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.entity.*;
 import net.minecraft.entity.effect.*;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.network.NetworkSide;
+import net.minecraft.network.PacketCallbacks;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+import net.minecraft.server.network.ServerPlayerEntity;
+import java.util.UUID;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.*;
 import net.minecraft.nbt.NbtCompound;
@@ -231,5 +242,134 @@ public class DiseaseFixGameTests implements FabricGameTest {
         ctx.assertTrue(player.hasStatusEffect(StatusEffects.NAUSEA)&&player.getHungerManager().getFoodLevel()==18&&player.getHealth()==19.5F,"Actual Salmonella ticks did not cause sickness and hunger loss");
         player.removeStatusEffect(TetanusMod.SALMONELLA);player.removeStatusEffect(StatusEffects.NAUSEA);SalmonellaEffect.flush(player);
         ctx.assertFalse(player.hasStatusEffect(StatusEffects.NAUSEA),"Cured Salmonella applied queued nausea");ctx.complete();
+    }
+
+    private static void symptoms(PlayerEntity player, int elapsed) {
+        ((InfectionState) player).tetanus$setInfection(elapsed, 6000);
+        TetanusMod.TETANUS.applyUpdateEffect(player, 0);
+    }
+
+    @GameTest(templateName=EMPTY_STRUCTURE, batchId="tetanus_severity")
+    public void weaknessTracksStagesAndWornArmorAndClearsOnRecovery(TestContext ctx) {
+        var player = ctx.createMockSurvivalPlayer();
+        var speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        var attack = player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+        double healthySpeed = speed.getValue(), healthyDamage = attack.getValue();
+        CommandEffects.apply(player, new StatusEffectInstance(TetanusMod.TETANUS, 6000), null);
+        for (int stage = 0; stage < 3; stage++) {
+            symptoms(player, stage * 2000 + 1);
+            ctx.assertTrue(Math.abs(speed.getValue() / healthySpeed - (0.85 - 0.10 * stage)) < 0.0001,
+                    "Wrong walking penalty at stage " + stage);
+            ctx.assertTrue(Math.abs(attack.getValue() / healthyDamage - (0.90 - 0.10 * stage)) < 0.0001,
+                    "Wrong melee penalty at stage " + stage);
+        }
+        player.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        player.tick();
+        symptoms(player, 4201);
+        ctx.assertTrue(player.getArmor() == 8 && Math.abs(speed.getValue() / healthySpeed - 0.59) < 0.0001,
+                "Worn chestplate did not slow a sick player");
+        player.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        player.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        player.equipStack(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        player.tick();
+        symptoms(player, 4301);
+        ctx.assertTrue(player.getArmor() == 20 && Math.abs(speed.getValue() / healthySpeed - 0.5) < 0.0001,
+                "Full armor should leave half walking speed in the final stage");
+        player.equipStack(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        player.tick();
+        symptoms(player, 4401);
+        ctx.assertTrue(Math.abs(speed.getValue() / healthySpeed - 0.56) < 0.0001,
+                "Removing armor did not relieve its movement penalty");
+        ModItems.ANTITOXIN.finishUsing(new ItemStack(ModItems.ANTITOXIN), ctx.getWorld(), player);
+        ctx.assertTrue(speed.getValue() == healthySpeed && attack.getValue() == healthyDamage && player.getArmor() == 12,
+                "Cure left weakness or changed equipped armor");
+        CommandEffects.apply(player, new StatusEffectInstance(TetanusMod.TETANUS, 1), null);
+        player.tick();
+        ctx.assertTrue(!player.hasStatusEffect(TetanusMod.TETANUS) && speed.getValue() == healthySpeed
+                && attack.getValue() == healthyDamage, "Natural recovery leaked penalties");
+        ctx.complete();
+    }
+
+    @GameTest(templateName=EMPTY_STRUCTURE, batchId="tetanus_severity")
+    public void damageEscalatesWithoutSpasmsAndHonorsServerLimits(TestContext ctx) {
+        var player = ctx.createMockSurvivalPlayer();
+        var config = TetanusMod.CONFIG;
+        double frequency = config.spasmFrequency;
+        float damage = config.periodicDamage;
+        boolean lethal = config.tetanusCanKill;
+        try {
+            config.spasmFrequency = 0;
+            config.periodicDamage = 1;
+            config.tetanusCanKill = false;
+            CommandEffects.apply(player, new StatusEffectInstance(TetanusMod.TETANUS, 6000), null);
+            symptoms(player, 100);
+            ctx.assertTrue(player.getHealth() == 20, "Early infection caused damage");
+            symptoms(player, 2100);
+            ctx.assertTrue(player.getHealth() == 18, "Missed middle-stage damage");
+            player.timeUntilRegen = 0;
+            symptoms(player, 2300);
+            ctx.assertTrue(player.getHealth() == 18, "Middle stage damaged too frequently");
+            symptoms(player, 4100);
+            ctx.assertTrue(player.getHealth() == 15, "Missed final-stage damage");
+            player.timeUntilRegen = 0;
+            symptoms(player, 4300);
+            ctx.assertTrue(player.getHealth() == 12, "Final stage did not repeat after ten seconds");
+            player.timeUntilRegen = 0;
+            player.setHealth(2);
+            config.periodicDamage = 0;
+            symptoms(player, 4500);
+            ctx.assertTrue(player.getHealth() == 2, "Disabled damage still applied");
+            config.periodicDamage = 1;
+            symptoms(player, 4700);
+            ctx.assertTrue(player.getHealth() == 1 && player.isAlive(), "Nonlethal mode breached half a heart");
+            player.timeUntilRegen = 0;
+            config.tetanusCanKill = true;
+            symptoms(player, 4900);
+            ctx.assertFalse(player.isAlive(), "Lethal mode failed to finish a critical infection");
+        } finally {
+            config.tetanusCanKill = lethal;
+            config.periodicDamage = damage;
+            config.spasmFrequency = frequency;
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName=EMPTY_STRUCTURE, batchId="tetanus_severity")
+    public void tetanusParticlesRespectVisibilityAndCure(TestContext ctx) {
+        class Observer extends ClientConnection {
+            int particles;
+            Observer() { super(NetworkSide.SERVERBOUND); }
+            @Override public void send(Packet<?> packet, PacketCallbacks callbacks) {
+                if (packet instanceof ParticleS2CPacket p && p.getParameters() == TetanusMod.TETANUS_PARTICLE)
+                    particles += p.getCount();
+                super.send(packet, callbacks);
+            }
+        }
+        var server = ctx.getWorld().getServer();
+        var player = new ServerPlayerEntity(server, ctx.getWorld(), new GameProfile(UUID.randomUUID(), "symptoms"));
+        var connection = new Observer();
+        server.getPlayerManager().onPlayerConnect(connection, player);
+        try {
+            CommandEffects.apply(player, new StatusEffectInstance(TetanusMod.TETANUS, 6000, 0, false, false), null);
+            symptoms(player, 0);
+            ctx.assertTrue(connection.particles == 0, "Hidden infection disclosed particles");
+            player.removeStatusEffect(TetanusMod.TETANUS);
+            CommandEffects.apply(player, new StatusEffectInstance(TetanusMod.TETANUS, 6000), null);
+            symptoms(player, 0);
+            symptoms(player, 10);
+            ctx.assertTrue(connection.particles == 1, "Missing or excessive early particles");
+            symptoms(player, 4010);
+            ctx.assertTrue(connection.particles == 2, "Late symptoms did not increase particle frequency");
+            player.setInvisible(true);
+            symptoms(player, 4020);
+            player.setInvisible(false);
+            player.removeStatusEffect(TetanusMod.TETANUS);
+            TetanusMod.TETANUS.applyUpdateEffect(player, 0);
+            ctx.assertTrue(connection.particles == 2, "Invisible or cured player emitted particles");
+        } finally {
+            server.getPlayerManager().remove(player);
+            player.discard();
+        }
+        ctx.complete();
     }
 }

@@ -23,6 +23,7 @@ public final class TetanusClient implements ClientModInitializer {
     private float amplitude;
     @Override
     public void onInitializeClient() {
+        TetanusParticle.register();
         MedicTradeScreen.initialize();
         MedicalWorkstationsClient.initialize();
         net.minecraft.client.gui.screen.ingame.HandledScreens.register(com.tetanusmod.dragon.DragonContent.SCREEN,WitherForgingScreen::new);

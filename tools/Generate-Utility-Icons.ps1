@@ -72,3 +72,24 @@ $splint=@(
 Write-Sprite 'item/rust_magnet.png' $magnet
 Write-Sprite 'item/field_splint.png' $splint
 Write-Sprite 'mob_effect/splinted.png' $splint 1
+
+$tetanusParticle=@(
+    '................'
+    '.......o........'
+    '......ogo....go.'
+    '..go..oro..o....'
+    '...c.oggroco....'
+    '....ogwwgro.....'
+    '...ogwoocgro....'
+    '.ogrro..orcrrco.'
+    '..ocgo..ogro....'
+    '....orrogrco....'
+    '....ocrrco..gr..'
+    '..oco.oro....o..'
+    '..ro..oco.......'
+    '.......o...co...'
+    '....g...........'
+    '................'
+)
+[IO.Directory]::CreateDirectory((Join-Path $root 'particle')) | Out-Null
+Write-Sprite 'particle/tetanus.png' $tetanusParticle

@@ -16,7 +16,7 @@ public final class Rabies {
     private static final Set<LivingEntity> NAUSEA=Collections.newSetFromMap(new WeakHashMap<>());
     public static boolean rabid(LivingEntity entity){return ((ExpansionState)entity).rustruin$isRabid();}
     public static void queueNausea(LivingEntity entity){NAUSEA.add(entity);}
-    public static void flush(LivingEntity entity){if(!entity.getWorld().isClient&&NAUSEA.remove(entity)&&(entity.hasStatusEffect(ExpansionEffects.RABIES)||entity.hasStatusEffect(ExpansionEffects.DISORIENTED)))entity.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA,200));}
+    public static void flush(LivingEntity entity){if(!entity.getWorld().isClient&&NAUSEA.remove(entity)&&entity.hasStatusEffect(ExpansionEffects.RABIES))entity.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA,200));}
     public static boolean expose(LivingEntity entity,Entity source) {
         if(entity.getWorld().isClient||!entity.isAlive()||entity.hasStatusEffect(ExpansionEffects.RABIES))return false;
 
@@ -78,7 +78,7 @@ public final class Rabies {
             if(mob instanceof net.minecraft.entity.passive.BatEntity)mob.getMoveControl().moveTo(target.getX(),target.getEyeY(),target.getZ(),1);
             if(cooldown>0)cooldown--;
             if(cooldown==0&&mob.squaredDistanceTo(target)<4&&mob.canSee(target)) {
-                if(!mob.hasStatusEffect(ExpansionEffects.DISORIENTED)||mob.getRandom().nextFloat()>=0.45F)target.damage(mob.getDamageSources().mobAttack(mob),5);
+                if(!mob.hasStatusEffect(ExpansionEffects.DISORIENTED)||mob.getRandom().nextFloat()>=DisorientedEffect.MISS_CHANCE)target.damage(mob.getDamageSources().mobAttack(mob),5);
                 cooldown=20;
             }
         }

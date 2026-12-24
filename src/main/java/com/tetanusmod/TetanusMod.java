@@ -27,6 +27,8 @@ public final class TetanusMod implements ModInitializer {
     public static final String MOD_ID = "tetanusmod";
     public static ModConfig CONFIG = ModConfig.load();
     public static final Identifier CONFIG_PACKET = id("config");
+    public static final net.minecraft.particle.DefaultParticleType TETANUS_PARTICLE = Registry.register(
+            Registries.PARTICLE_TYPE, id("tetanus"), net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple());
     public static final StatusEffect TETANUS = Registry.register(
             Registries.STATUS_EFFECT, id("tetanus"), new TetanusEffect());
     public static final StatusEffect VACCINATED=Registry.register(Registries.STATUS_EFFECT,id("tetanus_resistance"),new com.tetanusmod.effect.VaccinationEffect());

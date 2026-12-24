@@ -118,19 +118,33 @@ public class DiseaseExpansionGameTests implements FabricGameTest {
         ctx.assertFalse(ExpansionItems.TETANUS_PROTECTION.isAcceptableItem(new ItemStack(Items.IRON_SWORD)),"Shield enchantment accepts swords");ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
-    public void tetanusTwoCausesDisorientationAndPeriodicTwoDamage(TestContext ctx){
+    public void tetanusTwoGivesShortDizzySpellsAndNonlethalHalfHeartHits(TestContext ctx){
         var player=ctx.createMockSurvivalPlayer();player.setNoGravity(true);var sword=new ItemStack(Items.IRON_SWORD);sword.addEnchantment(ModItems.TETANUS_ENCHANTMENT,2);player.setStackInHand(Hand.MAIN_HAND,sword);
         var cow=EntityType.COW.create(ctx.getWorld());cow.damage(ctx.getWorld().getDamageSources().playerAttack(player),1);
         ctx.assertTrue(cow.hasStatusEffect(TetanusMod.TETANUS)&&cow.getStatusEffect(TetanusMod.TETANUS).getAmplifier()==1&&cow.hasStatusEffect(ExpansionEffects.DISORIENTED),"Tetanus II did not inflict disorientation");
         ctx.assertTrue(cow.getStatusEffect(ExpansionEffects.DISORIENTED).getDuration()==cow.getStatusEffect(TetanusMod.TETANUS).getDuration(),"Tetanus II symptoms ended early");Items.MILK_BUCKET.finishUsing(new ItemStack(Items.MILK_BUCKET),ctx.getWorld(),cow);ctx.assertTrue(cow.hasStatusEffect(ExpansionEffects.DISORIENTED),"Milk removed Tetanus II symptoms");ModItems.ANTITOXIN.finishUsing(new ItemStack(ModItems.ANTITOXIN),ctx.getWorld(),cow);ctx.assertFalse(cow.hasStatusEffect(ExpansionEffects.DISORIENTED),"Antitoxin left Tetanus II symptoms");
-        var victim=ctx.createMockSurvivalPlayer();victim.setNoGravity(true);victim.addStatusEffect(new StatusEffectInstance(ExpansionEffects.DISORIENTED,400));victim.setHealth(20);
-        for(int i=0;i<200;i++)victim.tick();ctx.assertTrue(victim.getHealth()==18&&victim.hasStatusEffect(StatusEffects.NAUSEA),"Disorientation periodic damage/nausea incorrect: "+victim.getHealth());ctx.complete();
+        var victim = ctx.createMockSurvivalPlayer();
+        victim.setNoGravity(true);
+        victim.addStatusEffect(new StatusEffectInstance(ExpansionEffects.DISORIENTED, 900));
+        victim.setHealth(20);
+        for (int i=0; i<200; i++) victim.tick();
+        var nausea = victim.getStatusEffect(StatusEffects.NAUSEA);
+        ctx.assertTrue(victim.getHealth()==20 && nausea!=null && nausea.getDuration()==80, "Expected a four-second dizzy spell at ten seconds");
+        for (int i=0; i<80; i++) victim.tick();
+        ctx.assertFalse(victim.hasStatusEffect(StatusEffects.NAUSEA), "Dizzy spell did not clear");
+        for (int i=0; i<120; i++) victim.tick();
+        ctx.assertTrue(victim.getHealth()==19 && !victim.hasStatusEffect(StatusEffects.NAUSEA), "Expected half a heart at twenty seconds");
+        victim.setHealth(1);
+        ((ExpansionState)victim).rustruin$setDisorientedTicks(399);
+        victim.tick();
+        ctx.assertTrue(victim.getHealth()==1, "Disorientation killed a player at half a heart");
+        ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void disorientedMobsSometimesMissAttacks(TestContext ctx){
         var zombie=EntityType.ZOMBIE.create(ctx.getWorld());zombie.addStatusEffect(new StatusEffectInstance(ExpansionEffects.DISORIENTED,2000));zombie.getRandom().setSeed(7);var cow=EntityType.COW.create(ctx.getWorld());int misses=0,hits=0;
-        for(int i=0;i<100;i++){cow.setHealth(10);cow.timeUntilRegen=0;if(zombie.tryAttack(cow))hits++;else misses++;}
-        ctx.assertTrue(hits>20&&misses>20,"Disoriented mob did not alternate successful/missed attacks: "+hits+"/"+misses);ctx.complete();
+        for(int i=0;i<400;i++){cow.setHealth(10);cow.timeUntilRegen=0;if(zombie.tryAttack(cow))hits++;else misses++;}
+        ctx.assertTrue(misses>60&&misses<140,"Disoriented mob did not alternate successful/missed attacks: "+hits+"/"+misses);ctx.complete();
     }
     @GameTest(templateName=EMPTY_STRUCTURE)
     public void shieldAndGlovePreventionHaveExactBoundariesAndAdvancements(TestContext ctx){

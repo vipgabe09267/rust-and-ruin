@@ -56,6 +56,8 @@ Use a standard brewing stand with blaze powder fuel. Each ingredient can process
 
 Tetanus potion tooltips show the configured duration range. Drinking or receiving a disease splash/cloud rolls a **5–10 minute infection**. The final **2–4 minutes** are continuous Lockjaw Sonata. Salmonella lasts one minute before vanilla splash-distance scaling. Cow Manure Potion causes five seconds of nausea and is a brewing base. Vanilla splash and lingering conversions remain available. Milk clears other ordinary effects but preserves Tetanus and Lockjaw; Tetanus Antitoxin cures both immediately and returns a glass bottle.
 
+During Tetanus, wearing more armor slows you further. Armor does not block the infection damage that starts in the middle third. A Field Splint eases spasms. Use Tetanus Antitoxin to restore movement and melee damage.
+
 ## Tetanized Wither rituals
 
 Use the usual T-shaped structure with three Wither Skeleton Skulls on top.
@@ -89,7 +91,8 @@ The layer sizes are the same as a normal beacon: 3x3, then 5x5, 7x7, and 9x9 for
 - A full pyramid can add **Regeneration II** as the secondary power.
 - Selecting the primary power again as the full-pyramid upgrade gives **level III** of that power instead.
 - Use the menu's separate **II / III / IV** controls to choose primary strength. A full pyramid can upgrade the selected primary to **level IV** with a netherite ingot **plus a Tetanized Wither Star**. Both are consumed on confirmation; every subsequent IV selection requires another star. Invalid selections consume neither payment.
-- Range and duration refresh follow normal beacon behavior. Changes to pyramid blocks or beam obstruction update on the normal beacon cycle.
+- Tetanus Resistance and selected powers reach **80 blocks** in each horizontal direction with one layer, **120** with two, **160** with three, and **200** with four.
+- Effect duration, refresh timing and beam obstruction checks follow the normal beacon cycle.
 
 ## Rusted iron golem
 
@@ -98,7 +101,7 @@ Right-click an iron golem with Rust. Each Survival attempt consumes one Rust and
 
 Drink a vaccine for 20 minutes of Tetanus Resistance: 80% lower Tetanus risk by default. It does not cure an existing infection or prevent Salmonella. Drinking a dose consumes one and returns one bottle; Creative use does not create extra bottles. Milk removes resistance while preserving Tetanus and Lockjaw.
 
-Gloves must be equipped in the dedicated slot above the offhand. Right-click or shift-click to equip them. They reduce rusty-contact infection risk by 50% and have 192 durability, charging one base durability per exposure. Gloves carried in ordinary inventory or hands do not protect, and gloves do not stop contaminated food or disease potions. Combined vaccine and glove protection is 90% by default; weapon damage is unchanged.
+Right-click or shift-click to equip gloves in Survival. The glove slot sits above the offhand. In Creative, open the Inventory tab to change the same pair. A small glove on that tab shows when a pair is equipped. They reduce rusty-contact infection risk by 50% and have 192 durability, charging one base durability per exposure. Gloves carried in ordinary inventory or hands do not protect, and gloves do not stop contaminated food or disease potions. Combined vaccine and glove protection is 90% by default; weapon damage is unchanged.
 
 The guide is reusable and has ten scrollable chapters. It shows the connected server's prevention settings. Configuration keys: `vaccineDurationSeconds` (default 1200), `vaccineProtectionChance` (0.8) and `gloveProtectionChance` (0.5).
 

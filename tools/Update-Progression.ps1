@@ -39,13 +39,13 @@ $more=@{
 'tooltip.tetanusmod.star'='Crafts a Tetanized Beacon. Wire-brush it into a Nether Star.';
 'jei.tetanusmod.drop'='Drop in water, including the surface';
 'tooltip.tetanusmod.potion_duration'='Tetanus: random %s-%s';
-'tooltip.tetanusmod.potion_stiffness'='Muscle stiffness, spasms and movement disturbances.';
+'tooltip.tetanusmod.potion_stiffness'='Weakens melee attacks and slows movement, especially in armor. Damage worsens over time.';
 'tooltip.tetanusmod.potion_lockjaw'='Lockjaw Sonata: cannot eat for the final 2-4 min.';
 'tooltip.tetanusmod.potion_cure'='Milk cannot cure it. Drink Tetanus Antitoxin.';
 'tooltip.tetanusmod.potion_salmonella'='Vomiting and nausea every 10 seconds.';
 'tooltip.tetanusmod.potion_sickness'='Loses hunger and takes mild, nonlethal damage.';
 'jei.tetanusmod.salmonella'='Raw infected meat has a 10% chance of Salmonella: vomiting, nausea, hunger loss and mild nonlethal damage. Why did I eat that? unlocks only when Salmonella is contracted.';
-'jei.tetanusmod.tetanus'='Tetanus lasts 5-10 minutes. Lockjaw Sonata lasts the final 2-4 minutes. Milk cannot cure it; drink Tetanus Antitoxin.';
+'jei.tetanusmod.tetanus'='Tetanus lasts 5-10 minutes. Armor adds to the slowdown. Melee attacks weaken and damage worsens over time. Lockjaw blocks eating in the final 2-4 minutes. Drink Tetanus Antitoxin to cure both.';
 'tooltip.tetanusmod.antitoxin'='Cures Tetanus and Lockjaw Sonata. Milk cannot cure them.';
 'jei.tetanusmod.meat'='Animals with Tetanus drop only infected meat. Raw meat causes Tetanus and has a 10% chance of Salmonella. Cook it first.'
 }

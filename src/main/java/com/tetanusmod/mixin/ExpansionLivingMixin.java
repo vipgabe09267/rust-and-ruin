@@ -22,8 +22,16 @@ public abstract class ExpansionLivingMixin implements ExpansionState {
     public int rustruin$getDisorientedTicks(){return disorientedTicks;}public void rustruin$setDisorientedTicks(int ticks){disorientedTicks=ticks;}
     @Inject(method="initDataTracker",at=@At("TAIL"))private void tracker(CallbackInfo ci){((LivingEntity)(Object)this).getDataTracker().startTracking(RABID,false);}
     @Inject(method="writeCustomDataToNbt",at=@At("TAIL"))private void save(NbtCompound nbt,CallbackInfo ci){nbt.putBoolean("RustRuinRabid",rustruin$isRabid());nbt.putInt("RabiesTicks",rabiesTicks);nbt.putInt("RabiesLostHealth",lostHealth);nbt.putInt("DisorientedTicks",disorientedTicks);}
-    @Inject(method="readCustomDataFromNbt",at=@At("TAIL"))private void load(NbtCompound nbt,CallbackInfo ci){rustruin$setRabid(nbt.getBoolean("RustRuinRabid"));rabiesTicks=Math.max(0,Math.min(1199,nbt.getInt("RabiesTicks")));lostHealth=Math.max(0,Math.min(1020,nbt.getInt("RabiesLostHealth")));disorientedTicks=Math.max(0,Math.min(199,nbt.getInt("DisorientedTicks")));}
-    @Inject(method="tick",at=@At("TAIL"))private void symptoms(CallbackInfo ci){var self=(LivingEntity)(Object)this;if(self.getWorld().isClient)return;Rabies.flush(self);if(!self.hasStatusEffect(ExpansionEffects.DISORIENTED))disorientedTicks=0;if(!self.hasStatusEffect(ExpansionEffects.RABIES)&&(lostHealth>0||rabiesTicks>0))RabiesEffect.cure(self);}
+    @Inject(method="readCustomDataFromNbt",at=@At("TAIL"))private void load(NbtCompound nbt,CallbackInfo ci){rustruin$setRabid(nbt.getBoolean("RustRuinRabid"));rabiesTicks=Math.max(0,Math.min(1199,nbt.getInt("RabiesTicks")));lostHealth=Math.max(0,Math.min(1020,nbt.getInt("RabiesLostHealth")));disorientedTicks=Math.max(0,Math.min(DisorientedEffect.CYCLE_TICKS-1,nbt.getInt("DisorientedTicks")));}
+    @Inject(method="tick",at=@At("TAIL"))
+    private void symptoms(CallbackInfo ci) {
+        var self = (LivingEntity)(Object)this;
+        if (self.getWorld().isClient) return;
+        Rabies.flush(self);
+        if (!self.hasStatusEffect(ExpansionEffects.DISORIENTED)) disorientedTicks = 0;
+        else if (disorientedTicks == DisorientedEffect.CYCLE_TICKS / 2) DisorientedEffect.dizzySpell(self);
+        if (!self.hasStatusEffect(ExpansionEffects.RABIES) && (lostHealth > 0 || rabiesTicks > 0)) RabiesEffect.cure(self);
+    }
     @Inject(method="addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z",at=@At("HEAD"),cancellable=true)
     private void rabiesVaccine(net.minecraft.entity.effect.StatusEffectInstance effect,Entity source,CallbackInfoReturnable<Boolean> result){
         var self=(LivingEntity)(Object)this;

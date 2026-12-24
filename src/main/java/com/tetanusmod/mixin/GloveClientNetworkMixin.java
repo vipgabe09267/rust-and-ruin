@@ -20,24 +20,27 @@ public abstract class GloveClientNetworkMixin {
 
     @Inject(method = "onScreenHandlerSlotUpdate", at = @At("HEAD"), cancellable = true)
     private void rustruin$updateGloveSlot(ScreenHandlerSlotUpdateS2CPacket packet, CallbackInfo ci) {
-        if (packet.getSyncId() != 0 || packet.getSlot() != GloveInventory.SLOT) return;
+        if (packet.getSyncId() != 0 || packet.getSlot() <= net.minecraft.screen.PlayerScreenHandler.OFFHAND_ID) return;
         NetworkThreadUtils.forceMainThread(packet, (ClientPlayNetworkHandler) (Object) this, client);
+        if (client.player == null || packet.getSlot() != GloveInventory.slotId(client.player)) return;
         // The Creative catalog filters ordinary inventory updates and has its own slot indices.
         client.player.playerScreenHandler.setStackInSlot(packet.getSlot(), packet.getRevision(), packet.getItemStack());
-        rustruin$rememberServerStack(packet.getItemStack());
+        rustruin$rememberServerStack(packet.getSlot(), packet.getItemStack());
         ci.cancel();
     }
 
     @Inject(method = "onInventory", at = @At("TAIL"))
     private void rustruin$rememberFullInventory(InventoryS2CPacket packet, CallbackInfo ci) {
-        if (packet.getSyncId() == 0 && packet.getContents().size() > GloveInventory.SLOT) {
-            rustruin$rememberServerStack(packet.getContents().get(GloveInventory.SLOT));
+        if (packet.getSyncId() != 0 || client.player == null) return;
+        int slot = GloveInventory.slotId(client.player);
+        if (slot >= 0 && slot < packet.getContents().size()) {
+            rustruin$rememberServerStack(slot, packet.getContents().get(slot));
         }
     }
 
-    private void rustruin$rememberServerStack(ItemStack stack) {
+    private void rustruin$rememberServerStack(int slot, ItemStack stack) {
         // Creative sends a slot edit only when it differs from the listener's last known stack.
         ((GloveScreenHandlerAccessor) client.player.playerScreenHandler).rustruin$trackedStacks()
-                .set(GloveInventory.SLOT, stack.copy());
+                .set(slot, stack.copy());
     }
 }

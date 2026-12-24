@@ -25,9 +25,11 @@ public abstract class GloveScreenHandlerMixin extends ScreenHandler {
         if(index<0||index>=slots.size())return;
         var slot=slots.get(index);var stack=slot.getStack();
         if(stack.isEmpty())return;
-        boolean gloveSlot=index==46;
-        if(!gloveSlot&&(!(index>=9&&index<45)||!stack.isOf(ModItems.PROTECTIVE_GLOVES)||getSlot(46).hasStack()))return;
-        var original=stack.copy();boolean moved=gloveSlot?insertItem(stack,9,45,false):insertItem(stack,46,47,false);
+        int gloveId = GloveInventory.slotId(player);
+        if (gloveId < 0) return;
+        boolean gloveSlot = index == gloveId;
+        if(!gloveSlot&&(!(index>=9&&index<45)||!stack.isOf(ModItems.PROTECTIVE_GLOVES)||getSlot(gloveId).hasStack()))return;
+        var original=stack.copy();boolean moved=gloveSlot?insertItem(stack,9,45,false):insertItem(stack,gloveId,gloveId+1,false);
         if(moved){if(stack.isEmpty())slot.setStack(ItemStack.EMPTY);else slot.markDirty();slot.onTakeItem(player,stack);result.setReturnValue(original);}
         else result.setReturnValue(ItemStack.EMPTY);
     }

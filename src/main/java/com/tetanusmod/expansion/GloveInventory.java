@@ -6,7 +6,11 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
 
 public interface GloveInventory {
-    int SLOT = 46;
+    // Another mod can add equipment slots before ours. Only the player handler owns the slot.
+    static int slotId(PlayerEntity player) {
+        return player.playerScreenHandler.getSlotIndex(((GloveInventory)player).rustruin$gloves(), 0).orElse(-1);
+    }
+
     SimpleInventory rustruin$gloves();
     ItemStack rustruin$visualGloves();
     static ItemStack equipped(LivingEntity entity){

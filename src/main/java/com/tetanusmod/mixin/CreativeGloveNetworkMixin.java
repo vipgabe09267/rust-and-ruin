@@ -15,8 +15,9 @@ public abstract class CreativeGloveNetworkMixin {
     @Shadow public ServerPlayerEntity player;
     @Inject(method="onCreativeInventoryAction",at=@At("HEAD"),cancellable=true)
     private void gloves(CreativeInventoryActionC2SPacket packet,CallbackInfo ci){
-        if(packet.getSlot()!=GloveInventory.SLOT)return;
+        if (packet.getSlot() <= net.minecraft.screen.PlayerScreenHandler.OFFHAND_ID) return;
         NetworkThreadUtils.forceMainThread(packet,(ServerPlayNetworkHandler)(Object)this,player.getServerWorld());
+        if (packet.getSlot() != GloveInventory.slotId(player)) return;
         ci.cancel();if(!player.interactionManager.isCreative()||player.isSpectator())return;
         var stack=packet.getItemStack();
         if(!stack.isEmpty()&&(!stack.isOf(ModItems.PROTECTIVE_GLOVES)||stack.getCount()!=1))return;

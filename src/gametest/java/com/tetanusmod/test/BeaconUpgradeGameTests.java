@@ -1,5 +1,6 @@
 package com.tetanusmod.test;
 
+import com.mojang.authlib.GameProfile;
 import com.tetanusmod.TetanusMod;
 import com.tetanusmod.beacon.*;
 import com.tetanusmod.client.VariantSkinPalette;
@@ -12,7 +13,10 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.*;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.network.NetworkSide;
 import net.minecraft.screen.*;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.*;
 import net.minecraft.util.math.*;
 import net.minecraft.world.GameMode;
@@ -100,6 +104,54 @@ public final class BeaconUpgradeGameTests implements FabricGameTest {
         ctx.assertTrue(!f.beacon.isLevelIV()&&f.menu.getPrimaryEffect()==StatusEffects.SPEED&&f.menu.getSecondaryEffect()==StatusEffects.REGENERATION,"A later standard selection retained a free IV flag");
         var old=f.beacon.createNbt();old.remove("RustRuinLevelIV");f.beacon.readNbt(old);ctx.assertFalse(f.beacon.isLevelIV(),"Legacy beacon without a paid flag gained IV");finishBeacon(ctx);
     }
+    @GameTest(templateName=EMPTY_STRUCTURE, batchId="beacon_range")
+    public void powersAndResistanceReachEachPyramidBoundary(TestContext ctx) {
+        var server = ctx.getWorld().getServer();
+        // The Creative test double always returns false from isSpectator().
+        var player = new ServerPlayerEntity(server, ctx.getWorld(), new GameProfile(UUID.randomUUID(), "beacon-range"));
+        server.getPlayerManager().onPlayerConnect(new ClientConnection(NetworkSide.SERVERBOUND), player);
+        var pos = ctx.getAbsolutePos(new BlockPos(1, 2, 1));
+        var center = Vec3d.ofCenter(pos);
+        int[] ranges = {80, 120, 160, 200};
+        try {
+            for (int level = 1; level <= ranges.length; level++) {
+                int range = ranges[level - 1];
+                var secondary = level == 4 ? StatusEffects.REGENERATION : null;
+                player.setPosition(center.add(range, 0, -range));
+                BeaconPower.apply(ctx.getWorld(), pos, level, StatusEffects.HASTE, secondary);
+                var haste = player.getStatusEffect(StatusEffects.HASTE);
+                ctx.assertTrue(haste != null && haste.getAmplifier() == 1 && haste.getDuration() == (9 + level * 2) * 20,
+                        "Wrong Haste II at the " + range + "-block corner");
+                ctx.assertTrue(player.hasStatusEffect(TetanusMod.VACCINATED), "Missing resistance at " + range);
+                ctx.assertTrue(player.hasStatusEffect(StatusEffects.REGENERATION) == (level == 4),
+                        "Wrong secondary effect at " + range);
+
+                player.clearStatusEffects();
+                player.setPosition(center.add(0, 0, -(range + 1)));
+                BeaconPower.apply(ctx.getWorld(), pos, level, StatusEffects.HASTE, secondary);
+                ctx.assertFalse(player.hasStatusEffect(TetanusMod.VACCINATED) || player.hasStatusEffect(StatusEffects.HASTE)
+                        || player.hasStatusEffect(StatusEffects.REGENERATION), "Effects reached beyond " + range);
+            }
+
+            var full = ctx.getWorld().getServer().getAdvancementLoader().get(TetanusMod.id("beacon_full"));
+            ctx.assertFalse(player.getAdvancementTracker().getProgress(full).isDone(), "Distant player earned full activation");
+            player.setPosition(center.add(50, 0, 0));
+            BeaconPower.apply(ctx.getWorld(), pos, 4, StatusEffects.HASTE, null);
+            ctx.assertTrue(player.getAdvancementTracker().getProgress(full).isDone(), "Original activation range changed");
+
+            player.clearStatusEffects();
+            player.changeGameMode(GameMode.SPECTATOR);
+            ctx.assertTrue(player.isSpectator(), "Player did not enter spectator mode");
+            BeaconPower.apply(ctx.getWorld(), pos, 4, StatusEffects.HASTE, StatusEffects.REGENERATION);
+            ctx.assertFalse(player.hasStatusEffect(TetanusMod.VACCINATED) || player.hasStatusEffect(StatusEffects.HASTE)
+                    || player.hasStatusEffect(StatusEffects.REGENERATION), "Spectator received beacon effects");
+        } finally {
+            server.getPlayerManager().remove(player);
+            player.discard();
+        }
+        ctx.complete();
+    }
+
     @GameTest(templateName=SPACE,batchId="beacon_upgrade")
     public void levelIVNeedsFourLayersToApplyAndKeepsPassiveResistance(TestContext ctx) {
         var f=fixture(ctx);pay(f);chooseIV(f);

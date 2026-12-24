@@ -1,3 +1,18 @@
+# 0.1.5-beta
+
+## Tetanus and Disoriented
+
+- Tetanus now weakens melee attacks by 10%, 20%, then 30%. Rust-colored particles appear more often as the infection progresses.
+- Wearing more armor slows you down further. In the final stage, you move 35% slower without armor and 50% slower with 20 armor points. Removing armor immediately eases the extra slowdown.
+- By default, Tetanus costs one heart every 20 seconds in the middle stage and one and a half hearts every 10 seconds in the final stage. It leaves you at half a heart unless the server enables `tetanusCanKill`.
+- Tetanus II gives four seconds of nausea every 20 seconds, with a gentler camera twitch. Disoriented deals half a heart of nonlethal damage every 20 seconds. Affected mobs wander less and have a 25% chance to miss a melee attack.
+
+## Beacons and gloves
+
+- Tetanized Beacons now reach four times as far. One to four pyramid layers give 80, 120, 160, or 200 blocks of range for Tetanus Resistance and selected powers.
+- Switching between Survival and Creative refreshes the equipped gloves from the server. A glove badge on the Creative Inventory tab shows when a pair is equipped. Open the tab to remove or replace them.
+- Protective Gloves now find their own slot when another mod adds equipment slots first.
+
 # 0.1.4-beta
 
 ## Clinics and crafting

@@ -16,11 +16,11 @@ The **Iron Spear** has seven base damage, a slower swing than an iron sword, and
 
 ## Three diseases, different problems
 
-- **Tetanus** lasts 5-10 minutes, causing stiffness, spasms, and rusty brown hearts. During the final 2–4 minutes, **Lockjaw Sonata** blocks eating, including bites from placed cake. Tetanus Antitoxin cures both; milk cannot.
+- **Tetanus** lasts 5–10 minutes. Rust-colored sparks appear more often as your melee attacks weaken and movement slows. Heavier armor makes walking harder. By default, the middle stage costs one heart every 20 seconds and the final stage costs 1½ hearts every 10 seconds. During the final 2–4 minutes, **Lockjaw Sonata** blocks eating, including bites from placed cake. Tetanus Antitoxin cures both. Milk cannot.
 - **Salmonella** causes cosmetic vomiting, nausea, hunger loss, and light nonlethal damage. Raw Infected Meat causes Salmonella only. Cook it before eating.
 - **Rabies** lasts until death or treatment with Rabies Cure. It removes one heart of maximum health each minute until two hearts remain, then causes recurring nausea. Rabies deals no direct damage. Hearts turn purple-red.
 
-Equip **Protective Gloves** in their dedicated inventory slot. They have 192 durability, appear on your character, and accept Unbreaking and Mending. With `keepInventory` enabled, equipped gloves stay on through death. A spare pair can stay in your offhand. Tetanus and Rabies vaccines reduce the chance of a new infection. Neither cures an existing one.
+Equip **Protective Gloves** above the offhand slot in Survival. In Creative, a glove badge on the Inventory tab shows when you’re wearing them. Open that tab to change the same pair. They have 192 durability, appear on your character, and accept Unbreaking and Mending. With `keepInventory` enabled, equipped gloves stay on through death. A spare pair can stay in your offhand. Tetanus and Rabies vaccines reduce the chance of a new infection. Neither cures an existing one.
 
 The **Tetanus Protection** shield enchantment reduces infection risk from Tetanus I by 65% and Tetanus II by 40%.
 
@@ -69,7 +69,7 @@ Add gunpowder for splash potions or dragon's breath for lingering versions.
 
 Make **Tetanized Arrows** at a smithing table: leave the template slot empty, use ordinary arrows as the base, and add one Rust. One Rust coats up to 64 arrows. They cause one minute of Tetanus and are consumed even with Infinity.
 
-**Tetanus I and II** work on combat weapons, including swords, axes, spears, rebar, pipes, bows, crossbows, and tridents. Nails and hooklines cannot receive them. Enchanted ranged hits apply full-duration infection; combining them with Tetanized Arrows extends it by 25%. Tetanus II adds disorientation, erratic mob movement, missed attacks, and periodic nonlethal damage. The shot keeps its enchantment even if firing it breaks the bow or crossbow, including every projectile in a Multishot volley.
+**Tetanus I and II** work on combat weapons, including swords, axes, spears, rebar, pipes, bows, crossbows, and tridents. Nails and hooklines cannot receive them. Enchanted ranged hits apply full-duration infection; combining them with Tetanized Arrows extends it by 25%. Tetanus II adds brief dizzy spells and half a heart of nonlethal damage every 20 seconds. Disoriented mobs may wander and miss attacks. The shot keeps its enchantment even if firing it breaks the bow or crossbow, including every projectile in a Multishot volley.
 
 ## A tougher Wither
 
@@ -109,7 +109,7 @@ Craft a **Tetanized Beacon** with a Tetanized Wither Star in the normal beacon r
 
 The steel-panel menu separates the primary effect from its **II / III / IV** level controls and displays the required payment. Pay with a **netherite ingot** to select level-II primary powers. A full four-layer pyramid can add Regeneration II or upgrade the selected primary to level III. To choose **level IV**, add a **Tetanized Wither Star** in the extra payment slot as well. Every confirmed IV selection consumes a new star and an ingot.
 
-An active beacon automatically grants **Tetanus Resistance**, independently of your chosen power.
+An active beacon automatically grants **Tetanus Resistance**. All effects reach **80 blocks** with one layer, **120** with two, **160** with three and **200** with four.
 
 ## Advancements
 
